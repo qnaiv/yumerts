@@ -1,0 +1,245 @@
+// CPU。人と同じ命令の列を使い、決まりの判定はすべて sim.js がする（CPU だけにできることはない）
+// 強さは手数（1分に出せる命令の数・動き出しの速さ）と賢さ（判断のしかた）だけで変える（企画書「CPU」の表）
+// かんたん：一番近い敵を狙う。日暮れに隊を戻し忘れる。昼は攻めない
+// ふつう：傷ついた民を下げる。今夜使える道を選び、日暮れに隊を並べる。社を建てて召喚もする
+// むずかしい：倒した民の家を狙う。敵の横と背中へ回り込む。敵の兵の数に合わせて武器を持たせる
+class Cpu{
+ constructor(sim,team,kind){this.S=sim;this.team=team;this.kind=kind;this.C={...CPU[kind]};this.apm=this.C.apm;this.next=TICK*1.5|0;this.k=0;this.lane=null;this.pickStyle()}
+ // 試合ごとの作戦（ふつう以上）。自分の世界の持ち味に寄せつつ、試合の種で揺らぐ。決まりは同じで、変わるのは選び方だけ
+ //  召喚：社を早く建て巫をそろえる（和は巫が1人少なくて済む） / 弓：弓を多く持たせる（硝子は火が移る）
+ //  槍：槍で押す（雲は崖を登れる） / 守り：盾と弓で固め、日暮れの並びを炉の近くに（機械は柵と石垣）
+ pickStyle(){const S=this.S,t=this.team,w=S.worlds?S.worlds[t]:(S.opt.worlds||[])[t];const W={wa:{summon:5,spear:2,guard:2,bow:1},kikai:{guard:4,bow:3,spear:2,summon:1},hari:{bow:5,spear:3,summon:2},kumo:{spear:5,guard:2,summon:3}}[w]||{spear:1,bow:1,guard:1,summon:1};
+  if(!this.C.smart){this.style='spear';return}const r=rng((S.opt.seed||1)*131+t*977+7);let tot=0;for(const k in W)tot+=W[k];let x=r()*tot;this.style=Object.keys(W)[0];for(const k in W){x-=W[k];if(x<0){this.style=k;break}}
+  if(this.style=='summon')this.C.summon=Math.max(1,(this.C.summon||3)-1);if(this.style!='summon'&&this.C.summon)this.C.summon+=1}
+ // 持たせる武器の並び。作戦ごとの並びに、むずかしいは相手の兵の組み合わせへの返しを混ぜる（槍には弓、盾には槍、弓には盾と槍）
+ armMix(){const S=this.S,t=this.team,C=this.C;const base={spear:['spear','spear','bow','shield','spear','bow'],bow:['bow','spear','bow','bow','shield','spear'],guard:['shield','bow','spear','shield','bow','spear'],summon:['spear','bow','shield','spear','bow','spear']}[this.style]||['spear','shield','spear','bow','spear','bow','shield'];
+  let m=base;if(C.smart>1){const f=S.u.filter(q=>q.team!=t&&!q.gone&&!q.beast),n=k=>f.filter(q=>q.kind==k).length,sp=n('spear'),sh=n('shield'),bw=n('bow');const top=Math.max(sp,sh,bw);
+   if(top>=2){const c=top==sp?'bow':top==sh?'spear':'shield';m=[c,base[0],c,base[1],base[2],c]}}
+  return m.filter(k=>S.canKind(t,k))}
+
+ // 建物を置く場所を炉のまわりから探す（敵の側へは置かない）
+ spot(k){const S=this.S,t=this.team,h=S.hearth(t)||S.M.spawn[t],D=BUILD[k],N=S.M.N,hv=t?N-h.v:h.v;
+  // 両国で同じ置き方になるよう、自分（下側）の向きで探し、相手側は鏡写しにする
+  for(let r=3;r<10;r++)for(let a=0;a<16;a++){const an=a/16*TAU+r,u=Math.round(h.u+Math.cos(an)*r-D.w/2),v0=Math.round(hv+Math.sin(an)*r-D.h/2);
+   if(v0<hv-1-D.h)continue;const v=t?N-D.h-v0:v0;if(!S.canPlace(t,k,u,v))return[u,v]}return null}
+ step(){const S=this.S,t=this.team;if(!this.apm||S.over||S.phase=='morning'||S.tick<this.next)return;this.next=S.tick+Math.round(TICK*60/this.apm);
+  // 賢いCPUは、雫が余っていて社があれば、一度だけ札を引き直す
+  if(S.phase=='night'&&!S.picked[t]&&S.offer[t].length&&this.C.smart&&this.rr!=S.day&&S.res[t].drop>=DROPS.reroll+(this.C.summon?KIND.maw.cost:0)+20&&S.b.some(b=>b.team==t&&b.k=='shrine'&&b.done&&!b.dead)){this.rr=S.day;S.push({t:'reroll',team:t});return}
+  if(S.phase=='night'&&!S.picked[t]&&S.offer[t].length){S.push({t:'card',team:t,id:this.pickCard()});return}
+  // 家の競り合い（race を持つ強さ）：夢では、兵は敵の灯りの家を壊しに行く。守りに戻るのは、敵が自分の灯りの家に取りついていて、自分の兵がその近くにいるときだけ
+  if(S.phase=='night'&&this.C.race&&S.day>=(this.C.raceDay||1)){if(this.race())return}
+  // 守りが先：自分の民や建物が襲われていたら、昼でも夢でもまず応える
+  else if(this.defend())return;
+  if(this.repair())return;
+  if(this.ready())return;
+  if(S.phase=='night')return this.night()
+  return this.dayStep()}
+ // 札：かんたんは左端。賢いCPUは自分の兵に合う札
+ pickCard(){const S=this.S,t=this.team,o=S.offer[t];if(!this.C.smart)return o[0];const ks=S.alive(t).map(q=>q.kind),n=k=>ks.filter(x=>x==k).length;
+  const sc=id=>id.startsWith('kage')?n('spear')*2:id.startsWith('ishi')?n('shield')*2:id.startsWith('karasu')?ks.length:0;return o.slice().sort((a,b)=>sc(b)-sc(a))[0]}
+ squads(){const S=this.S,t=this.team;return S.squads[t].map(ids=>ids.filter(i=>{const q=S.get(i);return q&&!q.dead})).filter(a=>a.length)}
+ cen(ids){const S=this.S;return[ids.reduce((a,i)=>a+S.get(i).u,0)/ids.length,ids.reduce((a,i)=>a+S.get(i).v,0)/ids.length]}
+ // 今夜の決まりに合う道（鏡の川は川の上、高さ逆さまは崖を避ける）。空いている道を好む
+ pickLane(){const S=this.S,M=S.M,t=this.team,r=S.opt.rules.length?S.opt.rules[(S.day-1)%S.opt.rules.length]:'';
+  const foe=S.alive(1-t).filter(q=>q.kind!='bare');const cnt={left:0,center:0,right:0};for(const q of foe)cnt[M.lane(q.u)]++;
+  const opts=['left','center','right'].filter(l=>!(r=='invert'&&l=='left')&&!(l=='right'&&S.M.res.filter(x=>!x.gone&&x.u>28&&x.v>15&&x.v<24).length>30&&M.flavor.gap<0));
+  if(r=='mirror'&&this.C.smart)return'center';const rot=(S.opt.seed+S.day*7+t*3)%3,ord=l=>(['left','center','right'].indexOf(l)+rot)%3;return opts.sort((a,b)=>cnt[a]-cnt[b]||ord(a)-ord(b))[0]||'center'}
+ laneU(l){return l=='left'?6:l=='right'?(this.S.M.flavor.gap>0?this.S.M.flavor.gap+.5:33):20}
+ dayStep(){this.rallied=0;const S=this.S,t=this.team,R=S.res[t],me=S.people(t),pop=me.length,C=this.C;
+  // 隊のない兵は隊にする
+  // 城に上げる（民が上限に近く、食と材が足りるとき）。かんたんは4日目から
+  if(!S.rank[t]&&!S.upT[t]&&pop>=S.limit(t)-1&&S.day>=(C.smart?2:4)&&!S.canCastle(t)&&R.mat>=CASTLE.mat+(C.smart?20:60)){S.push({t:'castle',team:t});return}
+  // 寝床のない寝込みの民がいれば、何より先に家を建てる（日暮れまでに寝床がないと死ぬ）。どの強さでも
+  if(S.u.some(q=>q.team==t&&q.homeless&&!q.gone)&&R.mat>=BUILD.house.mat&&!S.b.some(b=>b.team==t&&b.k=='house'&&!b.dead&&!b.done)){const p=this.spot('house');if(p){S.push({t:'build',team:t,k:'house',u:p[0],v:p[1]});return}}
+  // 賢いCPUは、昼の間は隊を1つだけ残してほどき、兵にも働かせる。日暮れの少し前にまた隊にする
+  const free=C.smart&&S.left>25&&!this.alarm&&!this.threat;
+  if(free){const sq=this.squads();if(sq.length>1){S.push({t:'ungroup',team:t,ids:sq[sq.length-1]});return}}
+  const loose=free?[]:S.alive(t).filter(q=>q.kind!='bare'&&q.sq<0&&!q.beast);
+  // 巫は召喚できる人数がそろうまで1つの隊にまとめる
+  if(C.summon){const mk=loose.filter(q=>q.kind=='miko');if(mk.length>=S.mikoNeed(t)){const g=mk.concat(loose.filter(q=>q.kind=='shield')).slice(0,5);S.push({t:'group',team:t,ids:g.map(q=>q.id)});return}
+   const ms=this.squads().find(ids=>ids.some(i=>S.get(i).kind=='miko'));if(mk.length&&ms&&ms.length<6){S.push({t:'group',team:t,ids:ms.concat(mk.map(q=>q.id))});return}}
+  const lo=loose.filter(q=>q.kind!='miko'||!C.summon);if(lo.length>=3||(lo.length&&S.dusk)){S.push({t:'group',team:t,ids:lo.slice(0,5).map(q=>q.id)});return}
+  if(!C.arm)return;
+  const has=k=>S.b.some(b=>b.team==t&&b.k==k&&!b.dead),count=k=>S.b.filter(b=>b.team==t&&b.k==k&&!b.dead).length;
+  // 日暮れ：賢いCPUは今夜の道の入り口に隊を並べる
+  if(S.dusk&&C.smart){if(!this.lane)this.lane=this.pickLane();const sq=this.squads();const k=this.k++%Math.max(1,sq.length);if(sq[k]){const u=this.laneU(this.lane),v=t?13.5:26.5;S.push({t:'move',team:t,ids:sq[k],u,v,face:[0,t?1:-1]});return}}
+  if(!S.dusk)this.lane=null;
+  if(!S.hearth(t)&&!has('hearth')&&R.mat>=BUILD.hearth.mat){const p=this.spot('hearth');if(p){S.push({t:'build',team:t,k:'hearth',u:p[0],v:p[1]});return}}
+  // 食が余って材が足りないときは、畑や漁の働き手を木と岩へ回す（ふつう以上）。決めた仕事は次に言うまで続く
+  if(C.smart&&R.food>150&&R.mat<60&&(this.k++%20)==0){const on=S.workers(t).filter(q=>q.job&&(q.job.t=='field'||q.job.t=='fish'));const n=Math.ceil(on.length/2);
+   if(n){const h=S.hearth(t)||S.M.spawn[t];const rs=S.M.res.filter(r=>!r.gone&&r.left>0&&dist(h.u,h.v,r.u,r.v)<22&&S.standAt(r)).sort((a,b)=>dist(h.u,h.v,a.u,a.v)-dist(h.u,h.v,b.u,b.v));
+    if(rs.length){const q=on[0],r=rs[(q.id)%Math.min(rs.length,4)];S.push({t:'job',team:t,ids:[q.id],target:r.id});return}}}
+  if(C.smart&&R.food<60&&(this.k++%20)==0){const on=S.workers(t).filter(q=>q.fix&&q.job&&(q.job.t=='tree'||q.job.t=='quarry'));const fl=S.b.find(b=>b.team==t&&b.k=='field'&&b.done&&!b.dead);if(on.length&&fl){S.push({t:'job',team:t,ids:[on[0].id],target:fl.id});return}}
+  // 召喚の生き物は倒されるまで残るので、雫がたまったら材をためて社を建てる（ふつう以上）。ためている間は畑・家・持ち替えを控える
+  const wantShr=C.summon&&!has('shrine')&&S.day>=C.summon&&R.drop>=BUILD.shrine.drop+KIND.maw.cost&&has('armory')&&!this.threat;
+  if(wantShr&&R.mat>=BUILD.shrine.mat){const p=this.spot('shrine');if(p){S.push({t:'build',team:t,k:'shrine',u:p[0],v:p[1]});return}}
+  if(wantShr&&S.left>25)return;
+  {const sh=S.b.find(b=>b.team==t&&b.k=='shrine'&&b.done&&!b.dead);if(C.summon&&sh&&!this.threat&&S.day>=C.summon&&S.beasts[t]<NIGHT.maxBeasts&&R.drop>=KIND.maw.cost){const mk=S.u.filter(q=>q.team==t&&!q.gone&&(q.kind=='miko'||q.q.some(o=>o.kind=='miko'))).length;
+   if(mk<S.mikoNeed(t)){if(R.mat<15)return;const w=S.workers(t).filter(q=>q.kind=='bare'&&!q.q.length);if(w.length>2){S.push({t:'arm',team:t,ids:[w[w.length-1].id],kind:'miko',b:sh.id});return}}}}
+  // 賢いCPUは武器庫を先に建て、食べ物が尽きるほど家を増やさない
+  if(pop>=S.cap(t)-1&&R.mat>=BUILD.house.mat&&count('house')<(S.rank[t]||S.upT[t]?6:(C.smart?4:3))+(S.rank[t]?0:0)&&(!C.smart||(has('armory')||count('house')<3)&&R.food>=20)){const p=this.spot('house');if(p){S.push({t:'build',team:t,k:'house',u:p[0],v:p[1]});return}}
+  if(!has('armory')&&R.mat>=BUILD.armory.mat&&(S.day>1||S.time>(C.smart?10:30))){const p=this.spot('armory');if(p){S.push({t:'build',team:t,k:'armory',u:p[0],v:p[1]});return}}
+  if(count('field')<(C.smart?4:3)&&R.mat>=40&&(S.day>=2||C.smart&&R.food<40)){const p=this.spot('field');if(p){S.push({t:'build',team:t,k:'field',u:p[0],v:p[1]});return}}
+  if(C.summon&&!has('shrine')&&S.day>=C.summon&&R.mat>=BUILD.shrine.mat+20&&R.drop>=BUILD.shrine.drop){const p=this.spot('shrine');if(p){S.push({t:'build',team:t,k:'shrine',u:p[0],v:p[1]});return}}
+  // 武器を持たせる。かんたんは日暮れ前に日ごとに少しずつ。賢いCPUは敵の兵の数に合わせ、昼の後半から
+  const arm=S.b.find(b=>b.team==t&&b.k=='armory'&&!b.dead&&b.done),shr=S.b.find(b=>b.team==t&&b.k=='shrine'&&!b.dead&&b.done);
+  if(arm&&S.left<(C.smart?55:35)){const sol=S.u.filter(q=>q.team==t&&!q.gone&&!q.beast&&(q.kind!='bare'||q.q.some(o=>o.k=='arm'))),foe=(this.fd==S.day?this.fN:(this.fd=S.day,this.fN=S.u.filter(q=>q.team!=t&&!q.gone&&!q.beast&&q.kind!='bare').length));
+   let want=Math.min(S.day+C.army,pop-3);if(C.smart)want=Math.min(pop-2,Math.max(want,Math.ceil(pop*.55)));if(C.smart>1)want=Math.max(want,Math.min(foe+1,pop-3));
+   if(sol.length<want&&R.mat>=15){const w=S.workers(t).filter(q=>q.kind=='bare'&&!q.q.length);if(w.length){
+     const nm=sol.filter(q=>q.kind=='miko'||q.q.some(o=>o.kind=='miko')).length;
+     if(shr&&C.summon&&nm<S.mikoNeed(t)&&S.day>=C.summon){S.push({t:'arm',team:t,ids:[w[w.length-1].id],kind:'miko',b:shr.id});return}
+     const mix=C.smart?this.armMix():['spear','shield','spear','bow','spear','bow','shield'].filter(k=>S.canKind(t,k));const k=mix[sol.length%mix.length];S.push({t:'arm',team:t,ids:[w[w.length-1].id],kind:k,b:arm.id});return}}}}
+ // 守り。敵が自分の建物や民（隊に入っていない民）に寄ってきたら、気づくまでの間（react）をおいて応える
+ // 兵の隊を呼び戻して一番害をなす敵を狙う。民は数で勝っていれば囲んで戦い、負けていれば炉や兵のほうへ逃げる
+ // 去ったら、止めていた働き手を仕事に戻す
+ defend(){const S=this.S,t=this.team,C=this.C,foe=S.alive(1-t).filter(q=>!q.down),mine=S.alive(t).filter(q=>!q.down);
+  const bs=S.b.filter(b=>b.team==t&&!b.dead),home=mine.filter(q=>!q.beast&&q.sq<0);
+  const near=(e)=>bs.some(b=>dist(b.u,b.v,e.u,e.v)<b.r+5)||home.some(q=>dist(q.u,q.v,e.u,e.v)<4.5);
+  const th=foe.filter(near);
+  if(!th.length){this.alarm=0;this.commit=0;if(S.phase=='day'){const idle=home.filter(q=>q.hold&&!q.q.length&&!q.job);if(idle.length){S.push({t:'ungroup',team:t,ids:idle.map(q=>q.id)});return true}}return false}
+  if(!this.alarm)this.alarm=S.tick;if((S.tick-this.alarm)/TICK<C.react)return false;
+  // 狙う敵：民や建物に一番近い敵。賢いCPUは弱っている敵と、囲める敵を先に
+  const harm=e=>Math.min(...home.map(q=>dist(q.u,q.v,e.u,e.v)),...bs.map(b=>dist(b.u,b.v,e.u,e.v)-b.r),9);
+  // 夢の間は、眠り手のいる家（灯りの家）に寄った敵を何より先に狙う（壊されると中の民が倒れ、寝床がなければ死ぬ）
+  const lit=S.phase=='night'?bs.filter(b=>b.k=='house'&&S.u.some(q=>q.home==b.id&&q.dsleep)):[];
+  const sc=e=>harm(e)+(C.smart?e.hp/e.mx*2-mine.filter(q=>q.kind!='bare'&&dist(q.u,q.v,e.u,e.v)<4).length*.8:0)-(lit.some(b=>dist(b.u,b.v,e.u,e.v)<b.r+3)?(C.smart?6:2):0);
+  const e=th.slice().sort((a,b)=>sc(a)-sc(b))[0];
+  const lo=mine.filter(q=>dist(q.u,q.v,e.u,e.v)<5).length,le=foe.filter(q=>dist(q.u,q.v,e.u,e.v)<5).length;
+  const ph=this.k++%2;
+  // 兵の隊：近い隊から（むずかしいは全部、ふつうは20マス、かんたんは12マス以内）。もうその敵か近くの敵と戦っている隊は動かさない
+  if(ph==0&&S.phase=='night'){const R=C.smart>1?99:C.smart?20:12;for(const ids of this.squads()){const L=ids.map(i=>S.get(i)),[cu,cv]=this.cen(ids);if(dist(cu,cv,e.u,e.v)>R)continue;
+    if(L.some(q=>q.q[0]&&q.q[0].k=='atk'&&th.some(x=>x.id==q.q[0].id)))continue;if(L.some(q=>S.nearEnemy(q,1.5)))continue;S.push({t:'atk',team:t,ids,target:e.id});return true}}
+  // 夢：倒れても死なないので、民も兵もまとまって迎え撃つ。賢いCPUは数で負けていれば炉のまわりへ集まってから当たる
+  if(S.phase=='night'){const R=C.smart>1?99:C.smart?20:8,near=mine.filter(q=>dist(q.u,q.v,e.u,e.v)<R&&(q.sq<0||C.smart)),busy=q=>q.q[0]&&q.q[0].k=='atk'&&th.some(x=>x.id==q.q[0].id);
+   const fe=foe.filter(q=>dist(q.u,q.v,e.u,e.v)<6).length;
+   // 背中を向けると2倍の被害なので、もう敵と触れている民は下げない。集まるのは敵がまだ離れているときだけ
+   const contact=near.some(q=>S.nearEnemy(q,2.5));
+   if(C.smart&&near.length<fe*.8&&!contact){const h=S.hearth(t)||S.M.spawn[t],ids=near.filter(q=>dist(q.u,q.v,h.u,h.v)>2.5&&!(q.q[0]&&q.q[0].k=='move')).map(q=>q.id);if(ids.length){S.push({t:'move',team:t,ids,u:h.u,v:h.v+(t?2.5:-2.5)});return true}
+    // 集まったら、炉に一番近い敵へみんなで当たる
+    const g=mine.filter(q=>dist(q.u,q.v,h.u,h.v)<5&&!busy(q));const tg=th.slice().sort((a,b)=>dist(a.u,a.v,h.u,h.v)-dist(b.u,b.v,h.u,h.v))[0];if(g.length&&dist(tg.u,tg.v,h.u,h.v)<7){S.push({t:'atk',team:t,ids:g.map(q=>q.id),target:tg.id});return true}return false}
+   // 賢いCPUは、自分たちのかたまりに一番近い敵へ全員で当たり、倒したら次へ（数で囲み返す）
+   if(C.smart&&near.length){const cu=near.reduce((a,q)=>a+q.u,0)/near.length,cv=near.reduce((a,q)=>a+q.v,0)/near.length;let f=this.df&&S.get(this.df);if(!f||f.dead||f.down||dist(cu,cv,f.u,f.v)>8){f=null;let fd=1e9;for(const x of foe){const d=dist(cu,cv,x.u,x.v);if(d<fd){fd=d;f=x}}this.df=f&&f.id}
+    const ids=near.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==f.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:f.id});return true}return false}
+   const ids=near.filter(q=>!busy(q)).slice(0,12).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:e.id});return true}return false}
+  return this.defendDay(th,e,mine,foe,home)}
+ race(){const S=this.S,t=this.team,L=S.alive(t).filter(q=>(q.kind!='bare'&&q.kind!='miko')||q.beast);if(!L.length)return this.defend();
+  const cu=L.reduce((a,q)=>a+q.u,0)/L.length,cv=L.reduce((a,q)=>a+q.v,0)/L.length;
+  // 夢の終わりが近ければ、敵の炉の守り火に焼かれないよう自分の里へ戻る（朝は昼で、倒れると死ぬ）
+  if(S.left<9){const h=S.hearth(t)||S.M.spawn[t],eh=S.hearth(1-t),far=L.filter(q=>eh&&dist(q.u,q.v,eh.u,eh.v)<HEARTH_FIRE.r+4&&!(q.q[0]&&q.q[0].k=='move'));if(far.length){S.push({t:'move',team:t,ids:far.map(q=>q.id),u:h.u,v:h.v+(t?3:-3)});return true}if(eh&&L.every(q=>dist(q.u,q.v,eh.u,eh.v)>=HEARTH_FIRE.r+4))return this.defend()}
+  // 自分の灯りの家に敵が取りつき、その家が兵のかたまりから8マス以内なら守る
+  const mine=S.b.filter(b=>b.team==t&&!b.dead&&b.k=='house'&&S.u.some(q=>q.home==b.id&&q.dsleep));
+  if(this.C.race>1)for(const b of mine){const e=S.alive(1-t).filter(q=>!q.down&&dist(q.u,q.v,b.u,b.v)<b.r+2);if(e.length&&dist(cu,cv,b.u,b.v)<8){const tg=e.sort((a,c)=>a.hp-c.hp)[0];const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:tg.id});return true}return false}}
+  // 道をふさぐ敵（2.5マス以内）は倒してから
+  const blk=this.C.race>1?S.alive(1-t).filter(q=>!q.down&&L.some(m=>dist(m.u,m.v,q.u,q.v)<2.5)):[];if(blk.length){const tg=blk.sort((a,c)=>a.hp-c.hp)[0];const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:tg.id});return true}return false}
+  const occ=new Set(S.u.filter(q=>q.team!=t&&q.dsleep).map(q=>q.home));let tg=null,bd=1e9;for(const b of S.b){if(b.team==t||b.dead||b.k!='house')continue;const d=dist(cu,cv,b.u,b.v)-(occ.has(b.id)?10:0);if(d<bd){bd=d;tg=b}}
+  if(!tg)tg=S.hearth(1-t);if(!tg)return false;const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:tg.id});return true}return false}
+ // 強さの目安：体力×攻撃。弱っていれば小さい。巫は戦えない
+ pow(q){if(q.beast)return 1500*q.hp/q.mx;const K=KIND[q.kind];return q.kind=='miko'?20:K.hp*K.atk/K.cd*(q.hp/q.mx)*(q.kind=='bow'?1.3:1)}
+ // 昼の守り。昼に倒れた民は死に、寝込んでいる民は家を壊されると死ぬので、家と民を守ることが何より大事
+ // 1 兵がいれば全員で一番弱い攻め手へ。2 兵と民を合わせて敵と張り合えるなら民も一緒に囲む（ふつう以上）
+ // 3 勝ち目がなければ、攻め手から遠い民を武器庫で持ち替えさせ（ふつう以上）、攻め手のそばの民は兵か炉のほうへ逃がす
+ // 4 寝込みの民がいる家を攻められたら、少し分が悪くても全員で守る（むずかしい）。5 去ったら傷んだ家を直す（ふつう以上）
+ defendDay(th,e,mine,foe,home){const S=this.S,t=this.team,C=this.C,P=q=>this.pow(q),sum=L=>L.reduce((a,q)=>a+P(q),0);
+  const busyOn=q=>q.q[0]&&q.q[0].k=='atk'&&th.some(x=>x.id==q.q[0].id);
+  // 攻め手のかたまり（狙った敵から6マス以内）と、その強さ
+  const grp=th.filter(x=>dist(x.u,x.v,e.u,e.v)<6),ep=sum(grp);
+  // 狙う相手：かたまりの中で一番弱っている敵（倒しきって数を減らす）
+  const tgt=C.smart?grp.slice().sort((a,b)=>a.hp-b.hp)[0]:e;
+  const sold=mine.filter(q=>(q.kind!='bare'&&q.kind!='miko')||q.beast),sp=sum(sold);
+  const wk=home.filter(q=>q.kind=='bare'&&dist(q.u,q.v,e.u,e.v)<14),wp=sum(wk);
+  const R=C.smart>1?99:C.smart?24:12;
+  // 1 兵は迎え撃つ（隊も、隊に入っていない兵も）
+  const sIdle=sold.filter(q=>dist(q.u,q.v,e.u,e.v)<R&&!busyOn(q)&&!S.nearEnemy(q,1.5));
+  if(sIdle.length){S.push({t:'atk',team:t,ids:sIdle.map(q=>q.id),target:tgt.id});return true}
+  // 寝込みの民がいる家が狙われているか
+  const atRisk=S.b.some(b=>b.team==t&&!b.dead&&b.k=='house'&&dist(b.u,b.v,e.u,e.v)<b.r+4&&S.u.some(q=>q.home==b.id&&q.sleep));
+  const need=C.smart>1&&atRisk&&sp>0?.8:C.smart?.95:9;
+  // 2 張り合えるなら民も囲む。賢いCPUは、敵がまだ離れていればまず炉のそばに民を集め、そろってから一斉に当たる。
+  //   当たり始めたら逃げない（背中を見せると2倍の被害）。狙いはかたまりに一番近い敵で、倒しきるまで変えない
+  const allB=home.filter(q=>q.kind=='bare'),abp=sum(allB);
+  if(C.smart&&(this.commit||sp+abp>=ep*need)&&allB.length){
+   const L=allB.concat(sold),cu=L.reduce((a,q)=>a+q.u,0)/L.length,cv=L.reduce((a,q)=>a+q.v,0)/L.length;
+   const h0=S.hearth(t)||S.M.spawn[t],contact=allB.some(q=>S.nearEnemy(q,2.5)&&dist(q.u,q.v,h0.u,h0.v)<6);
+   if(!contact&&!this.commit){const h=h0,gd=Math.min(...grp.map(x=>dist(x.u,x.v,h.u,h.v)));
+    if(gd>4){const ids=allB.filter(q=>dist(q.u,q.v,h.u,h.v)>2.2&&!(q.q[0]&&q.q[0].k=='move')).map(q=>q.id);if(ids.length){S.push({t:'move',team:t,ids,u:h.u,v:h.v+(t?1.8:-1.8)});return true}
+     // 集まったら待つ。敵が炉に寄ってきたら当たる
+     const hit=grp.some(x=>S.b.some(b=>b.team==t&&!b.dead&&dist(b.u,b.v,x.u,x.v)<b.r+2.5));if(gd>HEARTH_FIRE.r-.5&&!hit)return false}}
+   this.commit=S.tick;
+   let f=this.dfd&&S.get(this.dfd);if(!f||f.dead||f.down||dist(cu,cv,f.u,f.v)>9){f=null;let fd=1e9;for(const x of th){const d=dist(cu,cv,x.u,x.v)+x.hp/x.mx;if(d<fd){fd=d;f=x}}this.dfd=f&&f.id}
+   if(!f)return false;const ids=allB.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==f.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:f.id});return true}return false}
+  if(!C.smart&&sp+wp>=ep*need&&wk.length){const ids=wk.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tgt.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:tgt.id});return true}return false}
+  // 3 勝ち目がない：遠くの民を持ち替えさせる
+  if(C.smart&&sp<ep){const A=S.b.find(b=>b.team==t&&b.k=='armory'&&b.done&&!b.dead&&dist(b.u,b.v,e.u,e.v)>5);const R0=S.res[t];
+   const arming=home.filter(q=>q.q.some(o=>o.k=='arm')).length,want=Math.ceil((ep-sp)/280)+1;
+   if(A&&R0.mat>=15&&arming<want){const far=home.filter(q=>q.kind=='bare'&&!q.q.some(o=>o.k=='arm')&&dist(q.u,q.v,e.u,e.v)>5).sort((a,b)=>dist(a.u,a.v,A.u,A.v)-dist(b.u,b.v,A.u,A.v));
+    if(far.length){const n=Math.min(far.length,want-arming,Math.floor(R0.mat/15)),kinds=['spear','shield'].filter(k=>S.canKind(t,k));const k=kinds[(arming+this.k)%kinds.length]||'spear';S.push({t:'arm',team:t,ids:far.slice(0,Math.max(1,n)).map(q=>q.id),kind:k,b:A.id});return true}}
+   // 武器庫がなく材があれば、攻め手から離れた所に建て直す
+   if(!A&&!S.b.some(b=>b.team==t&&b.k=='armory'&&!b.dead)&&R0.mat>=BUILD.armory.mat){const p=this.spot('armory');if(p){S.push({t:'build',team:t,k:'armory',u:p[0],v:p[1]});return true}}}
+  // 攻め手のそばの民は逃がす（兵がいれば兵のほうへ、いなければ炉の向こうへ）
+  const vic=home.filter(q=>q.kind=='bare'&&dist(q.u,q.v,e.u,e.v)<5&&!(q.q[0]&&(q.q[0].k=='move'||q.q[0].k=='arm')));if(!vic.length)return false;
+  let to;const hh=S.hearth(t);if(hh&&hh.done&&!hh.dead){const gu=grp.reduce((a,q)=>a+q.u,0)/grp.length,gv=grp.reduce((a,q)=>a+q.v,0)/grp.length,dx=hh.u-gu,dv=hh.v-gv,l=Math.hypot(dx,dv)||1;to=[hh.u+dx/l*1.4,hh.v+dv/l*1.4]}else if(sold.length){to=sold.reduce((a,q)=>[a[0]+q.u/sold.length,a[1]+q.v/sold.length],[0,0])}else{const h=S.hearth(t)||S.M.spawn[t],gu=grp.reduce((a,q)=>a+q.u,0)/grp.length,gv=grp.reduce((a,q)=>a+q.v,0)/grp.length,dx=h.u-gu,dv=h.v-gv,l=Math.hypot(dx,dv)||1,f=C.smart?7:4;to=[Math.max(1,Math.min(S.M.N-2,h.u+dx/l*f)),Math.max(1,Math.min(S.M.N-2,h.v+dv/l*f))]}
+  S.push({t:'move',team:t,ids:vic.map(q=>q.id),u:to[0],v:to[1]});return true}
+ // 5 守りのあと：傷んだ家・炉を直す（ふつう以上。直すのは素手の働き手が1軒に2人まで）
+ repair(){const S=this.S,t=this.team;if(!this.C.smart||S.phase!='day')return false;const b=S.b.find(b=>b.team==t&&!b.dead&&b.done&&(b.k=='house'||b.k=='hearth')&&b.hp<b.mx*.7);if(!b)return false;
+  if(S.u.filter(q=>q.team==t&&q.job&&q.job.id==b.id).length>=2)return false;const w=S.workers(t).filter(q=>q.kind=='bare'&&!q.q.length&&(!q.job||q.job.t!='fix')).sort((a,c)=>dist(a.u,a.v,b.u,b.v)-dist(c.u,c.v,b.u,b.v))[0];
+  if(!w)return false;S.push({t:'job',team:t,ids:[w.id],target:b.id});return true}
+ // 昼の備え（ふつう以上）。いま起きている敵の兵と自分の兵の強さを比べ、負けていれば先に武器を持たせる
+ // 夜に負けて自分の兵が寝込んでいる昼は、敵の兵が家を壊しに来やすい。そのときは働き手を減らしてでも槍と盾をそろえる
+ // むずかしいは、敵の兵がこちらの里に来ていて敵の里が空なら、逆に敵の家を叩きに行く
+ ready(){const S=this.S,t=this.team,C=this.C;if(!C.smart||S.phase!='day')return false;const P=q=>this.pow(q);
+  const awake=tm=>S.alive(tm).filter(q=>!q.down&&((q.kind!='bare'&&q.kind!='miko')||q.beast));
+  const es=awake(1-t),ms=awake(t),ep=es.reduce((a,q)=>a+P(q),0),mp=ms.reduce((a,q)=>a+P(q),0);this.threat=ep>mp*1.1&&es.length>=2;
+  // 逆襲：敵の兵の多くがこちらの炉の近くにいて、敵の炉のまわりに兵がいない
+  if(C.smart>1&&ms.length>=3){const h=S.hearth(t),eh=S.hearth(1-t);if(h&&eh){const here=es.filter(q=>dist(q.u,q.v,h.u,h.v)<12).length,guard=es.filter(q=>dist(q.u,q.v,eh.u,eh.v)<10).length;
+   if(here>=3&&guard==0&&mp<ep*.8){const go=ms.filter(q=>!(q.q[0]&&q.q[0].k=='atk')&&!S.nearEnemy(q,3));const tg=S.b.filter(b=>b.team!=t&&!b.dead&&b.k=='house').sort((a,b)=>dist(a.u,a.v,eh.u,eh.v)-dist(b.u,b.v,eh.u,eh.v))[0];
+    if(go.length>=2&&tg){S.push({t:'atk',team:t,ids:go.map(q=>q.id),target:tg.id});return true}}}}
+  if(!this.threat)return false;
+  const A=S.b.find(b=>b.team==t&&b.k=='armory'&&b.done&&!b.dead),R=S.res[t];if(!A||R.mat<15)return false;
+  const arming=S.u.filter(q=>q.team==t&&q.q.some(o=>o.k=='arm')).length,want=Math.ceil((ep*1.1-mp)/300)-arming;if(want<=0)return false;
+  const pop=S.people(t).length,bare=S.workers(t).filter(q=>q.kind=='bare'&&!q.q.length);if(bare.length<=2||pop<5)return false;
+  // 敵の兵から離れた働き手を選ぶ
+  const far=bare.filter(q=>!es.some(e=>dist(e.u,e.v,q.u,q.v)<6)).sort((a,b)=>dist(a.u,a.v,A.u,A.v)-dist(b.u,b.v,A.u,A.v));if(!far.length)return false;
+  const kinds=['spear','shield','spear','bow'].filter(k=>S.canKind(t,k)),n=Math.min(want,far.length-1||1,Math.floor(R.mat/15));
+  if(n<=0)return false;S.push({t:'arm',team:t,ids:far.slice(0,n).map(q=>q.id),kind:kinds[(this.k++)%kinds.length],b:A.id});return true}
+ // 兵の数（寝込みで眠っている民も、夜には戻るので数える）
+ army(t){return this.S.u.filter(q=>q.team==t&&!q.gone&&!q.beast&&q.kind!='bare').length}
+ night(){const S=this.S,t=this.team,C=this.C;
+  // 夢の入り：前の夢から残っている召喚の生き物を、一番大きい隊に入れる（どの強さでも）
+  {const bs=S.alive(t).filter(q=>q.beast&&q.sq<0);if(bs.length){const sq=this.squads().filter(ids=>ids.filter(i=>!S.get(i).beast).length).sort((a,b)=>b.length-a.length)[0];if(sq&&sq.length+bs.length<=SQUAD_MAX.size+NIGHT.maxBeasts){S.push({t:'group',team:t,ids:sq.concat(bs.map(q=>q.id))});return}}}
+  // 夢の入り：散らばった民を炉の前に集めて、かたまりで待つ（ふつう以上）。ばらばらだと一人ずつ囲まれる
+  if(C.smart&&!this.rallied){const h=S.hearth(t)||S.M.spawn[t],R=[h.u,h.v+(t?2.6:-2.6)],ids=S.alive(t).filter(q=>q.kind=='bare'&&!q.beast&&q.sq<0&&!q.down&&dist(q.u,q.v,R[0],R[1])>3).map(q=>q.id);this.rallied=1;if(ids.length){S.push({t:'move',team:t,ids,u:R[0],v:R[1]});return}}
+  if(S.time<C.react)return;
+  const sq=this.squads();if(!sq.length)return;
+  // 傷ついた民を下げる（ふつう以上）
+  if(C.smart){const hurt=S.alive(t).filter(q=>!q.beast&&q.kind!='bare'&&q.hp<q.mx*.3&&q.q[0]?.k!='move');if(hurt.length&&this.k%3==0){const h=S.hearth(t)||S.M.spawn[t];this.k++;S.push({t:'move',team:t,ids:hurt.map(q=>q.id),u:h.u,v:h.v+(t?3:-3)});return}}
+  if(C.summon)for(const ids of sq){const L=ids.map(i=>S.get(i));if(!S.canSummon(t,L)){S.push({t:'skill',k:'summon',team:t,ids});return}}
+  const ids=sq[this.k++%sq.length],L=ids.map(i=>S.get(i)),[cu,cv]=this.cen(ids);
+  // 回り込みの途中は、敵が触れるほど近くなるまで任せる
+  this.fl=this.fl||{};if(this.fl[ids[0]]>S.tick&&L.some(q=>q.q[0]&&q.q[0].k=='move')&&!L.some(q=>S.nearEnemy(q,2)))return;
+  // 囲まれそう（近くの敵が味方より2人以上多い）なら、味方の兵のかたまりへ下がる（ふつう以上）
+  if(C.smart){const mine=S.alive(t).filter(q=>!q.down),fo=S.alive(1-t).filter(q=>!q.down),le=fo.filter(q=>dist(q.u,q.v,cu,cv)<4.5).length,lo=mine.filter(q=>dist(q.u,q.v,cu,cv)<4.5).length;
+   if(le>=lo+2&&!L.some(q=>S.nearEnemy(q,2.5))){const oth=mine.filter(q=>(q.kind!='bare'||q.beast)&&!ids.includes(q.id)&&dist(q.u,q.v,cu,cv)>3);const h=S.hearth(t)||S.M.spawn[t];
+    const to=oth.length?oth.reduce((a,q)=>[a[0]+q.u/oth.length,a[1]+q.v/oth.length],[0,0]):[h.u,h.v+(t?3:-3)];this.fl[ids[0]]=S.tick+TICK*3;S.push({t:'move',team:t,ids,u:to[0],v:to[1]});return}}
+  // 槍が近くにいれば突く
+  if(C.smart&&L.some(q=>q.kind=='spear'&&q.tcd<=0&&S.nearEnemy(q,3))&&this.k%2){S.push({t:'skill',k:'thrust',team:t,ids});return}
+  const foe=S.alive(1-t).filter(q=>!q.down),fa=foe.filter(q=>q.kind!='bare'||q.beast).length,ma=S.alive(t).filter(q=>q.kind!='bare'||q.beast).length;
+  let best=null,bd=1e9;
+  // 賢いCPUは、敵の兵が自分より少なければ建物を狙う。削れた炉、家（眠る民ごと倒れる）の順
+  const eh=S.hearth(1-t),late=S.day>=EROSION.from-1,siege=S.day>=C.raid&&(C.smart?ma>=fa*(late?.9:1.3)||fa<=2||(eh&&eh.hp<=BUILD.hearth.hp/2):false);
+  if(siege){const h=S.hearth(1-t);for(const b of S.b){if(b.team==t||b.dead||b.k=='field'||b.k=='fence')continue;const w=b.k=='hearth'?(b.hp<ma*35?-8:4):b.k=='house'?(C.smart>1?-3:0)-(S.u.some(q=>q.home==b.id&&q.dsleep)?(late?6:3):0):6;const d=dist(cu,cv,b.u,b.v)+w;if(d<bd){bd=d;best=b}}
+   // 道をふさぐ敵の兵は先に倒す
+   for(const e of foe){if(e.kind=='bare'&&!e.beast)continue;const d=dist(cu,cv,e.u,e.v);if(d<4&&d<bd){bd=d;best=e}}}
+  else{
+   // むずかしい：倒した民の家（寝床）を先に狙う
+   if(C.smart>1&&S.day>=C.raid){const downs=S.u.filter(q=>q.team!=t&&q.down&&q.home);for(const q of downs){const b=S.get(q.home);if(b&&!b.dead){const d=dist(cu,cv,b.u,b.v)-4;if(d<bd){bd=d;best=b}}}
+    // むずかしい：敵の灯りの家（眠り手のいる家）も狙う。壊すと中の民が倒れ、寝床を失う
+    if(ma>=fa*.7)for(const b of S.b){if(b.team==t||b.dead||b.k!='house')continue;const n=S.u.filter(q=>q.home==b.id&&q.dsleep).length;if(!n)continue;const d=dist(cu,cv,b.u,b.v)-2-n;if(d<bd){bd=d;best=b}}}
+   for(const e of foe){const d=dist(cu,cv,e.u,e.v)+(C.smart?e.hp/20:0);if(d<bd){bd=d;best=e}}
+   if((!best||bd>12)&&S.day>=C.raid)for(const b of S.b){if(b.team==t||b.dead||b.k=='field')continue;const d=dist(cu,cv,b.u,b.v)+(b.k=='house'?0:6);if(d<bd){bd=d;best=b}}}
+  // むずかしい：どの隊も同じ敵を狙う（数で囲む）。狙いは2秒ごとに選び直す
+  if(C.smart>1&&best&&!best.isB){const F=this.focus&&S.get(this.focus.id);if(F&&!F.dead&&!F.down&&S.tick<this.focus.until&&dist(cu,cv,F.u,F.v)<bd+6)best=F;else this.focus={id:best.id,until:S.tick+TICK*2}}
+  if(!best)return;
+  // むずかしい：敵の民が離れていれば、横から背中側へ回り込んでから攻める
+  if(C.smart>1&&!best.isB&&bd>5&&bd<14){const bu=best.u-best.fu*2.2,bv=best.v-best.fv*2.2;const side=[best.u+best.fv*2.5,best.v-best.fu*2.5];this.fl=this.fl||{};this.fl[ids[0]]=S.tick+TICK*6;S.push({t:'move',team:t,ids,path:[side,[bu,bv]],face:[best.fu,best.fv]});return}
+  S.push({t:'atk',team:t,ids,target:best.id})}
+}

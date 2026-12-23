@@ -1,0 +1,4 @@
+html,body{margin:0;height:100%;background:#06040e;overflow:hidden;overscroll-behavior:none}
+body{color:#ece3cc;font:16px/1.5 "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#game{position:fixed;left:0;top:0;transform-origin:0 0;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;display:block}
+#msg{position:fixed;inset:0;display:grid;place-items:center;margin:0}

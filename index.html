@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>ネムリノクニ 試作</title>
+<meta name="claude:search" content="昼と夢のリアルタイム戦略ゲーム「ネムリノクニ」の試作4。スマホを横に持ち、和・機械・硝子・雲の4つの世界から選んで、相手の世界の地図でCPU（かんたん・ふつう・むずかしい）と戦う。昼は働き手が集めて建て、民を槍・盾・弓・巫に持ち替え、まぶたを閉じると夢になって隊で攻める。5日目の朝から悪夢の浸食で炉が削れ、8日目の朝に決着。毎朝自動で保存し続きから再開できる。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="game.css">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#17131c"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head><body>
+<canvas id="game" width="640" height="360" role="img" aria-label="ネムリノクニの戦場。昼は国を育て、夢で民の隊を指で動かして戦う"></canvas>
+<p id="msg">世界を描いています…</p>
+<script src="js/font.js"></script><script src="js/util.js"></script><script src="js/data.js"></script><script src="js/map.js"></script><script src="js/path.js"></script><script src="js/sim.js"></script><script src="js/match.js"></script><script src="js/ai.js"></script>
+<script src="js/theme.js"></script><script src="js/art.js"></script><script src="js/art_world.js"></script><script src="js/art_world2.js"></script><script src="js/view.js"></script><script src="js/draw.js"></script><script src="js/guide.js"></script><script src="js/hud.js"></script><script src="js/trans.js"></script><script src="js/sound.js"></script><script src="js/input.js"></script><script src="js/main.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&window.top===window)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body></html>
