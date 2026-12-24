@@ -127,7 +127,7 @@ const ENGAGE={moving:'touch',idle:'reach',touch:1.6};
 const CPU={
  idle:{apm:0,react:0,army:0,raid:99,summon:0,arm:0,smart:0},
  easy:{apm:12,react:8,army:0,raid:3,summon:0,arm:1,smart:0},
- normal:{apm:25,react:3,army:1,raid:3,summon:3,arm:1,smart:1},
+ normal:{race:1,apm:25,react:3,army:1,raid:3,summon:3,arm:1,smart:1},
  hard:{race:2,apm:45,react:1.5,army:1,raid:3,summon:2,arm:1,smart:2},
 };
 // CPUの手の表。1行が1つの手。on は [かんたん, ふつう, むずかしい] で、1ならその強さで使う
@@ -137,6 +137,7 @@ const TACTICS={
  build:     {g:'macro',name:'家・武器庫・畑を建てる',on:[1,1,1]},
  rehome:    {g:'macro',name:'家を失った民のために先に家を建てる',on:[1,1,1]},
  castle:    {g:'macro',name:'城に上げる',on:[1,1,1]},
+ castleRush:{g:'macro',name:'城を急ぐ（たまるまで畑・社・余分な持ち替えを控える）',on:[0,1,1]},
  armDusk:   {g:'macro',name:'日暮れに武器を持たせる',on:[1,1,1]},
  armCount:  {g:'macro',name:'武器を持たせる人数を相手に合わせる',on:[0,1,1]},
  summon:    {g:'macro',name:'社を建てて召喚する',on:[0,1,1]},
@@ -147,12 +148,12 @@ const TACTICS={
  lane:      {g:'macro',name:'攻める道を選ぶ',on:[0,1,1]},
  ruleAdapt: {g:'macro',name:'夢の決まりに合わせて道や作戦を変える',on:[0,1,1]},
  counterMix:{g:'macro',name:'相手の兵種に合わせて兵種を変える',on:[0,0,1]},
- race:      {g:'macro',name:'夢で敵の灯りの家を狙う',on:[0,0,1]},
+ race:      {g:'macro',name:'夢で敵の灯りの家を狙う',on:[0,1,1]},
  counter:   {g:'macro',name:'敵の兵が出払っていれば逆襲する',on:[0,0,1]},
  downHome:  {g:'macro',name:'夢で倒した敵の家を狙う',on:[0,0,1]},
- advance:   {g:'macro',name:'昼のうちに敵陣の近くへ出ておく',on:[0,0,1]},
- raidWork:  {g:'macro',name:'昼に敵の働き手を狩る小さな攻め',on:[0,0,1]},
- readOpp:   {g:'macro',name:'相手の攻め方を見て守りの人数を変える',on:[0,0,1]},
+ advance:   {g:'macro',name:'兵で勝っていれば、その差に合わせて昼のうちに前へ出る',on:[0,0,1]},
+ raidWork:  {g:'macro',name:'昼に孤立した敵の働き手を狩る（敵の兵が寄れば引く）',on:[0,0,1]},
+ readOpp:   {g:'macro',name:'敵の兵がこちら側に来ていれば守りを残す',on:[0,0,1]},
  // 細かい判断（戦術）
  fight:     {g:'micro',name:'襲われたら応戦する',on:[1,1,1]},
  hearthDef: {g:'micro',name:'寄ってくる敵を炉の守り火の中で迎え撃つ',on:[1,1,1]},
@@ -170,7 +171,7 @@ const TACTICS={
  litDefend: {g:'micro',name:'自分の灯りの家を守りに戻る',on:[0,0,1]},
  blocker:   {g:'micro',name:'道をふさぐ敵を先に倒す',on:[0,0,1]},
  weakSwitch:{g:'micro',name:'近くの弱った敵へ乗り換える',on:[0,0,1]},
- stickFocus:{g:'micro',name:'狙いを2秒は続けて散らさない',on:[0,0,1]},
+ stickFocus:{g:'micro',name:'決めた狙いは倒すか離れるまで続ける',on:[0,0,1]},
  flank:     {g:'micro',name:'敵の横や背中に回り込む',on:[0,0,1]},
 };
 
