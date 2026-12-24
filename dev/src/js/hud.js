@@ -58,7 +58,7 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
  {const bd=S.beds(me),lim=S.limit(me),why=S.upT[me]>0?`城に上げ中 あと${Math.ceil(S.upT[me])}秒`:full?(bd<lim?'家が足りない':S.rank[me]?'城の上限':'城で20人まで'):'';
   txt(g,`上限${cap}（寝床${bd}・空き${Math.max(0,bd-S.people(me).length)}・${S.rank[me]?'城':'里'}${lim}）`+(why?' '+why:''),rx0+8,18,full||S.upT[me]>0?'#ffb08a':'#b8b0c8',10)}
  // 右上：夢の暦・手持ちの札・中断
- btn(G,g,'pause',W-50,4,46,28,'中断',{z:10});
+ btn(G,g,'pause',W-50,4,46,28,'中断',{z:10});if((G.set.speed||1)!=1)txt(g,SPEED_NAME(G.set.speed),W-27,34,'#ffe08a',10,1,'#17131c');
  {const ord=S.opt.rules,nr=ord.length;const nc=S.cards[me].length,bx=W-54-nr*18;G.btn.push({id:'info',x:bx-4-nc*17,y:4,w:W-54-(bx-4-nc*17),h:30});
   ord.forEach((r,i)=>{const x=bx+i*18,cur=n&&(S.day-1)%nr==i;R(g,x,6,16,18,cur?'#ffe08a':'#0b080d');R(g,x+1,7,14,16,cur?'#3a2470':'#1d1b52');txt(g,RULES[r].short,x+8,8,'#ece3cc',10,1)});
   S.cards[me].forEach((c,i)=>card(g,bx-4-(nc-i)*17,6,c,1))}
@@ -145,12 +145,14 @@ function tutPanel(g,G){const S=G.S,m=G.me;if(!G.set.tut||S.day>3||G.mode!='play'
 const OPT=[
  ['cpu','相手',[['easy','かんたん'],['normal','ふつう'],['hard','むずかしい'],['idle','放置（動かない）']]],
  ['rules','夢の決まり',[[1,'あり（3つを順に）'],[0,'なし']]],
+ ['speed','進む速さ',[[1,'等倍'],[1.5,'1.5倍'],[2,'2倍'],[3,'3倍']]],
 ];
+const SPEED_NAME=s=>({1:'等倍',1.5:'1.5倍',2:'2倍',3:'3倍'})[s]||'等倍';
 function titleScreen(g,G){dim(g,G,.55);const W=G.LW,H=G.LH,pw=Math.min(W-16,440),ph=Math.min(H-8,G.help?H-8:300),x=(W-pw)/2,y=(H-ph)/2;panel(g,x,y,pw,ph,'#6377bd');
  txt(g,T.title,W/2,y+8,'#fbf4e4',12,1,'#17131c',2);txt(g,T.sub,W/2,y+38,'#8fd0d6',10,1);
  if(G.help){const L=[['昼（90秒）','働き手は自分で採る。「建てる」で家・畑・武器庫・社・柵'],['持ち替え','民を選んで武器庫を押す（槍・盾・弓）。社なら巫。武器を持つと働かない'],['日暮れ','昼の最後の10秒。夢はいま立っている場所から始まる'],['夢（60秒）','札を3枚から1枚。隊を動かして攻める・守る。建物に4倍効く'],['朝','夢で壊れた建物は崩れ、傷は半分残る。夢で倒れた民は寝込む'],['選ぶ・隊','民を押す・長押しで囲む・左の列で種類ごと。「隊にする」は4隊×5人'],['動かす・攻める','地面・敵・敵の建物を押す。命じると選択が外れる。盾は破る、弓は火矢'],['滅ぶ','民がいなくなるか、炉を失って次の日暮れまでに建て直せない'],['悪夢の浸食','5日目の朝から炉が毎朝25%削れる。8日目の朝は民の多い国の勝ち'],['強くなる所','横から1.5倍、背中から2倍、高い所から1.25倍']];
   L.forEach((r,i)=>{txt(g,r[0],x+12,y+56+i*22,'#ffe08a',10);txt(g,r[1],x+92,y+56+i*22,'#ece3cc',10)});btn(G,g,'helpoff',W/2-50,y+ph-36,100,30,'もどる');return}
- OPT.forEach(([k,lab,vals],i)=>{const yy=y+64+i*34,cur=vals.findIndex(v=>v[0]===G.set[k]);txt(g,lab,x+20,yy+6,'#b8b0c8',12);btn(G,g,'opt',x+120,yy,pw-140,28,vals[Math.max(0,cur)][1],{k})});
+ OPT.forEach(([k,lab,vals],i)=>{const yy=y+56+i*30,cur=vals.findIndex(v=>v[0]===G.set[k]);txt(g,lab,x+20,yy+5,'#b8b0c8',12);btn(G,g,'opt',x+120,yy,pw-140,25,vals[Math.max(0,cur)][1],{k})});
  const sv=G.saved;if(sv){btn(G,g,'start',W/2-170,y+150,160,38,'新しく始める',{});btn(G,g,'cont',W/2+10,y+150,160,38,'続きから',{on:1,sub:T.dayNo(sv.day+1)+'の朝・'+(CPU_NAME[sv.set.cpu]||'')})}else{btn(G,g,'tut',W/2-200,y+150,124,38,'手ほどき（3日）',{sub:'和対和・かんたん'});btn(G,g,'start',W/2-62,y+150,124,38,'世界を選ぶ',{on:1});btn(G,g,'watch',W/2+76,y+150,124,38,'観戦',{sub:'CPU同士'})}
  const r=G.rec,rs=['easy','normal','hard'].map(k=>CPU_NAME[k]+' '+(r[k]||[0,0])[0]+'勝'+(r[k]||[0,0])[1]+'敗').join('　');txt(g,'これまで　'+rs,W/2,y+206,'#b8b0c8',10,1);
  if(G.loading)txt(g,'続きを読み込んでいます…',W/2,y+226,'#ffe08a',10,1);
@@ -169,8 +171,8 @@ function worldScreen(g,G){dim(g,G,.6);const W=G.LW,H=G.LH,pw=Math.min(W-12,620),
   const lines=[Tw.perk,'札：'+CARDS[D.card].name,'兵：'+D.kinds.filter(k=>k!='bare').map(k=>KIND[k].name).join('・')];let yy=Y+100;for(const l of lines){for(const sl of wrapT(l,cw-12)){txt(g,sl,X+6,yy,ok?'#ece3cc':'#5a5468',10);yy+=13}yy+=2}});
  const fy=y+232;txt(g,'相手の世界',x+20,fy+6,'#b8b0c8',12);[['any','おまかせ'],...WORLD_IDS.filter(w=>WORLDS[w].ready).map(w=>[w,T.worlds[w].name])].forEach(([k,l],i)=>btn(G,g,'foe',x+110+i*96,fy,90,28,l,{k,on:G.set.foe==k,z:10}));
  btn(G,g,'go',W/2-80,y+ph-42,160,36,'試合を始める',{on:1});btn(G,g,'title',x+12,y+ph-40,80,30,'もどる',{z:10})}
-function pauseScreen(g,G){dim(g,G);const W=G.LW,H=G.LH,pw=240,ph=170,x=(W-pw)/2,y=(H-ph)/2;panel(g,x,y,pw,ph,'#6377bd');txt(g,'中断中',W/2,y+12,'#fbf4e4',12,1);txt(g,'両国の時計は止まっています',W/2,y+32,'#b8b0c8',10,1);
- btn(G,g,'resume',x+20,y+56,pw-40,32,'続ける',{on:1});btn(G,g,'retry',x+20,y+94,pw/2-24,30,'やり直す');btn(G,g,'title',W/2+4,y+94,pw/2-24,30,'はじめへ');btn(G,g,'zukan',x+20,y+130,pw-40,28,'図鑑（民・兵・建物の説明）')}
+function pauseScreen(g,G){dim(g,G);const W=G.LW,H=G.LH,pw=240,ph=204,x=(W-pw)/2,y=(H-ph)/2;panel(g,x,y,pw,ph,'#6377bd');txt(g,'中断中',W/2,y+12,'#fbf4e4',12,1);txt(g,'両国の時計は止まっています',W/2,y+32,'#b8b0c8',10,1);
+ btn(G,g,'resume',x+20,y+56,pw-40,32,'続ける',{on:1});btn(G,g,'retry',x+20,y+94,pw/2-24,30,'やり直す');btn(G,g,'title',W/2+4,y+94,pw/2-24,30,'はじめへ');btn(G,g,'zukan',x+20,y+130,pw-40,28,'図鑑（民・兵・建物の説明）');btn(G,g,'opt',x+20,y+164,pw-40,28,'進む速さ　'+SPEED_NAME(G.set.speed),{k:'speed'})}
 const headOf=(w,me)=>w==me?'勝ち':w<0?'引き分け':'負け';
 // 朝：正夢で返ってきたもの
 function morningScreen(g,G){dim(g,G,.55);const S=G.S,me=G.me,W=G.LW,H=G.LH,h=S.hist[S.hist.length-1];if(!h)return;const st=h.stats[me],sm=h.sum;
@@ -182,9 +184,25 @@ function morningScreen(g,G){dim(g,G,.55);const S=G.S,me=G.me,W=G.LW,H=G.LH,h=S.h
  rows.forEach((r,i)=>{txt(g,r[0],x+16,y+50+i*20,'#b8b0c8',10);txt(g,r[1],x+120,y+49+i*20,'#ece3cc',10);txt(g,r[2],x+pw-16,y+49+i*20,'#ece3cc',10,2)});
  const nr=S.opt.rules.length?S.opt.rules[S.day%S.opt.rules.length]:'',ny=y+56+rows.length*20;txt(g,`今夜の${T.night}：${nr?RULES[nr].name:'決まりなし'}　　${T.people} ${S.people(me).length} 対 ${S.people(1-me).length}`,W/2,ny,'#ffe08a',10,1);if(er)txt(g,er,W/2,ny+16,nd>=EROSION.from?'#ff9a7a':'#c0b0d8',10,1);
  btn(G,g,'day',W/2-80,y+ph-38,160,30,T.dayNo(S.day+1)+'の昼へ',{on:1})}
-function overScreen(g,G){dim(g,G,.62);const S=G.S,me=G.me,W=G.LW,H=G.LH,o=S.over,n=S.hist.length,pw=Math.min(W-16,480),ph=Math.min(H-8,150+n*30),x=(W-pw)/2,y=(H-ph)/2,win=o.win;
+function overScreen(g,G){if(G.ovTab==1)return trendScreen(g,G);dim(g,G,.62);const S=G.S,me=G.me,W=G.LW,H=G.LH,o=S.over,n=S.hist.length,pw=Math.min(W-16,480),ph=Math.min(H-8,150+n*30),x=(W-pw)/2,y=(H-ph)/2,win=o.win;
  panel(g,x,y,pw,ph,win==me?'#e9a83a':'#6377bd');txt(g,headOf(win,me),W/2,y+8,win==me?'#ffe08a':'#ece3cc',12,1,'#17131c',2);
  const why=o.why=='fall'?(win==me?T.enemy+'の国が滅んだ':win<0?'両国が同時に滅んだ':T.ally+'の国が滅んだ'):o.why=='erosion'?'8日目の朝、悪夢の浸食で両国の炉が尽きた（民の多い国の勝ち）':'';txt(g,why+`　${T.dayNo(o.day)}　${T.people} ${S.people(me).length} 対 ${S.people(1-me).length}`,W/2,y+40,'#b8b0c8',10,1);
  S.hist.forEach((h,i)=>{const yy=y+58+i*30;if(yy>y+ph-70)return;R(g,x+12,yy-2,pw-24,27,'#17131c');txt(g,KAN[h.day]+'夜',x+20,yy+2,'#8fd0d6',10);txt(g,h.rule?RULES[h.rule].name:'決まりなし',x+52,yy+2,'#ece3cc',10);
   txt(g,`倒した ${h.stats[me].kill}　壊した ${h.stats[me].bkill}　崩れた ${h.sum[me].lost.length}　道 ${h.route[me]?T.routes[h.route[me]]:'—'}`,x+150,yy+2,'#b8b0c8',10);txt(g,`札 ${h.card[me]?CARDS[h.card[me]].name:'—'}`,x+20,yy+13,'#8f8a70',10)});
- btn(G,g,'retry',x+20,y+ph-40,pw/2-26,32,'もう一度',{on:1});btn(G,g,'title',W/2+6,y+ph-40,pw/2-26,32,'設定へ')}
+ btn(G,g,'retry',x+20,y+ph-40,(pw-52)/3,32,'もう一度',{on:1});btn(G,g,'ovtab',x+26+(pw-52)/3,y+ph-40,(pw-52)/3,32,'推移のグラフ',{k:1});btn(G,g,'title',x+32+2*(pw-52)/3,y+ph-40,(pw-52)/3,32,'設定へ')}
+// 試合後：時間ごとの推移を折れ線で両国くらべる
+const TREND=[['民',0],['兵',1],['食',2],['材',3],['雫',4],['建物',5],['召喚',6]];
+function trendScreen(g,G){dim(g,G,.72);const S=G.S,me=G.me,W=G.LW,H=G.LH,pw=Math.min(W-12,640),ph=Math.min(H-8,330),x=(W-pw)/2,y=(H-ph)/2,D=S.trend,m=G.ovM||0,k=TREND[m][1];
+ panel(g,x,y,pw,ph,'#6377bd');txt(g,'推移　'+TREND[m][0],x+12,y+8,'#fbf4e4',12);
+ const ca='#e9a83a',cb='#6fa0e8';const lab=t=>G.set.watch?T.worlds[S.worlds[t]].name+'（'+(t?'後手':'先手')+'）':(t==me?T.ally:T.enemy)+'（'+T.worlds[S.worlds[t]].name+'）';R(g,x+pw-200,y+14,14,3,ca);txt(g,lab(me),x+pw-182,y+9,ca,10);R(g,x+pw-200,y+28,14,3,cb);txt(g,lab(1-me),x+pw-182,y+23,cb,10);
+ const bw=Math.min(64,(pw-24)/TREND.length-4);TREND.forEach(([lab],i)=>btn(G,g,'ovm',x+12+i*(bw+4),y+40,bw,24,lab,{k:i,on:i==m,z:10}));
+ const gx=x+38,gy=y+74,gw=pw-52,gh=ph-128;R(g,gx,gy,gw,gh,'#0b080d');
+ if(D.length<2){txt(g,'記録がありません',gx+gw/2,gy+gh/2,'#b8b0c8',10,1)}else{
+  const t0=D[0].t,t1=D[D.length-1].t,sx=t=>gx+(t-t0)/Math.max(1,t1-t0)*gw;let mx=1;for(const d of D)mx=Math.max(mx,d.v[0][k],d.v[1][k]);mx=niceMax(mx);if(mx<40)mx=Math.ceil(mx/4)*4;const sy=v=>gy+gh-v/mx*(gh-4);
+  for(let i=0;i<D.length-1;i++)if(D[i].n){const a=Math.floor(sx(D[i].t)),b=Math.ceil(sx(D[i+1].t));R(g,a,gy,Math.max(1,b-a),gh,'#1d1834')}
+  for(let j=1;j<4;j++){const v=mx*j/4,yy=Math.round(sy(v));R(g,gx,yy,gw,1,'#2a2432');txt(g,Math.round(v),gx-4,yy-5,'#8f8a70',10,2)}txt(g,0,gx-4,gy+gh-8,'#8f8a70',10,2);
+  let pd=D[0].day;for(const d of D)if(d.day!=pd){pd=d.day;const xx=Math.round(sx(d.t));R(g,xx,gy,1,gh,'#3e3550');txt(g,KAN[d.day]+'日',xx+2,gy+gh+3,'#8fd0d6',10)}txt(g,KAN[D[0].day]+'日',gx+2,gy+gh+3,'#8fd0d6',10);
+  for(const[t,c]of[[1-me,cb],[me,ca]]){g.strokeStyle=c;g.lineWidth=2;g.beginPath();D.forEach((d,i)=>{const X=sx(d.t),Y=sy(d.v[t][k]);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()}
+  const L=D[D.length-1].v;txt(g,`終わり　${lab(me)} ${L[me][k]}　${lab(1-me)} ${L[1-me][k]}　（暗い帯は夢）`,gx,gy+gh+16,'#b8b0c8',10)}
+ btn(G,g,'ovtab',x+pw-128,y+ph-34,116,28,'夜ごとにもどる',{k:0})}
+function niceMax(v){const p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return(f<=1?1:f<=2?2:f<=5?5:10)*p}

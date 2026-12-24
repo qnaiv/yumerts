@@ -6,7 +6,7 @@ class Sim{
   this.worlds=this.opt.worlds.slice();
   // 地図は相手の世界（人は team0 なので team1 の世界）
   this.M=makeLand(this.worlds[1]);this.Fs=[new Flow(this.M,0),new Flow(this.M,1)];this.F=this.Fs[0];
-  this.tick=0;this.pt=0;this.phase='day';this.day=1;this.nid=1;this.byId=new Map();
+  this.trend=[];this.tick=0;this.pt=0;this.phase='day';this.day=1;this.nid=1;this.byId=new Map();
   this.u=[];this.b=[];this.arrows=[];this.fx=[];this.ev=[];this.cmds=[];this.log=[];this.echo=[];this.moons=[];
   this.rand=rng(this.opt.seed*7919+11);this.squads=[[],[]];this.over=null;this.beasts=[0,0];this.rule='';
   this.res=[0,1].map(()=>({food:ECO.start.food,mat:ECO.start.mat,drop:DROPS.start}));
@@ -319,7 +319,9 @@ class Sim{
  check(){if(this.over)return;const lose=[0,1].map(t=>!this.people(t).length||(this.noHearth[t]&&this.day>this.noHearth[t]&&this.dusk&&!this.hearth(t)));
   if(lose[0]||lose[1])this.end(lose[0]&&lose[1]?-1:lose[0]?1:0,'fall')}
 
- step(){if(this.over||this.phase=='morning')return;this.tick++;this.pt++;
+ // 試合後のグラフ用。3秒ごとに両国の数を控える（試合の進みには関わらない）
+ sample(){const A=['spear','shield','bow'];this.trend.push({t:this.tick,day:this.day,n:this.phase=='night'?1:0,v:[0,1].map(t=>{const P=this.people(t),R=this.res[t];return[P.length,P.filter(q=>A.includes(q.kind)).length,Math.floor(R.food),Math.floor(R.mat),Math.floor(R.drop),this.b.filter(b=>b.team==t&&!b.dead&&b.done).length,this.u.filter(q=>q.team==t&&q.beast&&!q.gone&&!q.dead).length]})})}
+ step(){if(this.over||this.phase=='morning')return;this.tick++;this.pt++;if(this.tick%(TICK*3)==1)this.sample();
   const now=this.cmds.filter(c=>c.at<this.tick);this.cmds=this.cmds.filter(c=>c.at>=this.tick);for(const c of now)this.apply(c);
   if(this.phase=='night'&&NIGHT.cardSec&&this.pt==NIGHT.cardSec*TICK)for(let t=0;t<2;t++)if(!this.picked[t]&&this.offer[t].length)this.pick(t,this.offer[t][0]);
   for(const q of this.u){q.pu=q.u;q.pv=q.v;q.slow=1}
@@ -351,6 +353,6 @@ class Sim{
   if(this.tick%TICK==0){const rm=this.u.filter(q=>q.gone&&this.tick-q.gone>TICK*3);if(rm.length){for(const q of rm)this.byId.delete(q.id);this.u=this.u.filter(q=>!rm.includes(q))}}
   this.check();
   if(!this.over&&this.pt>=this.len*TICK){if(this.phase=='day')this.startNight();else this.morningCome()}}
- end(win,why){this.over={win,why,tick:this.tick,day:this.day};this.ev.push({k:'over',win})}
+ end(win,why){this.sample();this.over={win,why,tick:this.tick,day:this.day};this.ev.push({k:'over',win})}
  route(t){const R=this.stats[t].route,best=['left','center','right'].sort((a,b)=>R[b]-R[a])[0];if(R[best]<6)return'';return best=='center'&&this.rule=='mirror'&&R.water>8?'water':best}
 }

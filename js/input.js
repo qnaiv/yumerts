@@ -88,7 +88,7 @@ function order(G,c){const S=G.S;c.team=G.me;S.push(c);const ids=c.ids||[];
  if(c.t=='move'){const L=ids.map(i=>S.get(i)).filter(q=>q&&!q.dead),end=c.path?c.path[c.path.length-1]:[c.u,c.v];let f=c.face;if(!f){const pr=c.path&&c.path.length>1?c.path[c.path.length-2]:[L.reduce((a,q)=>a+q.u,0)/L.length,L.reduce((a,q)=>a+q.v,0)/L.length];f=[end[0]-pr[0],end[1]-pr[1]];if(Math.hypot(...f)<.3)f=[L[0].fu,L[0].fv]}G.ui.fx.push({k:'foot',pts:S.slots(L,end[0],end[1],f[0],f[1]).map(x=>x[1]),t:G.t})}
  sfx(c.t=='skill'&&c.k=='thrust'?'thrust':c.t=='skill'&&c.k=='summon'?'pray':'ack');buzz(12);G.ui.orders++}
 // 観戦：見るための操作だけを受けつける（命令は出せない）
-const WATCH_OK=['pause','resume','retry','title','zoom','info','infoUoff','selBoff','zukan','zktab','zkw','zksel','zkn','zkoff','full','help','helpoff','mini','opt','start','cont','tut','watch','world','foe','go','day','cards'];
+const WATCH_OK=['pause','resume','retry','title','zoom','info','infoUoff','selBoff','zukan','zktab','zkw','zksel','zkn','zkoff','full','help','helpoff','mini','opt','start','cont','tut','watch','world','foe','go','day','cards','ovtab','ovm'];
 function press(G,b){if(G.set.watch&&G.mode!='title'&&!WATCH_OK.includes(b.id))return;switch(b.id){
  case'thrust':if(G.mode=='play'&&G.sel.length)order(G,{t:'skill',k:'thrust',ids:G.sel.slice()});break;
  case'guard':if(G.mode=='play'&&G.sel.length)order(G,{t:'skill',k:'guard',ids:G.sel.slice()});break;
@@ -130,4 +130,5 @@ function press(G,b){if(G.set.watch&&G.mode!='title'&&!WATCH_OK.includes(b.id))re
  case'help':G.help=1;break;case'helpoff':G.help=0;break;
  case'full':toggleFull(G);break;
  case'zoom':setZoom(G,G.cam.z<1.5?2:1,G.LW/2,(26+G.LH-BAND)/2);clampCam(G);sfx('tap');break;
+ case'ovtab':G.ovTab=b.k;sfx('tap');break;case'ovm':G.ovM=b.k;sfx('tap');break;
  case'opt':{const o=OPT.find(o=>o[0]==b.k),i=o[2].findIndex(v=>v[0]===G.set[b.k]);G.set[b.k]=o[2][(i+1)%o[2].length][0];saveSet(G);sfx('tap');break}}}

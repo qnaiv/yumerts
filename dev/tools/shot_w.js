@@ -47,7 +47,7 @@ if(SCEN=='save')(async()=>{await new Promise(r=>setTimeout(r,300));step(.2);cons
  const saved=JSON.parse(globalThis.localStorage.getItem('nemuri.save4'));console.log('mornings',mornings,'log',saved&&saved.log.length,'day',saved&&saved.day);
  const want=sg[sg.length-1];G.saved=saved;G.mode='title';__api.resumeGame(G);step(.3);shot('s9_resumed');const got=sig(G.S);console.log(want==got?'○ 続きから同じ朝になる':'× 続きから違う朝になる',G.mode,G.S.tick)})();
 const untilOver=(max=70)=>{let n=0;while(__G.mode=='play'&&n<max*10){step(.1);n++}};
-if(SCEN=='save'||SCEN=='hearth'||SCEN=='ui8'){}else if(SCEN=='s3')(async()=>{await new Promise(r=>setTimeout(r,400));step(.2);const G=__G;shot('a0_title');let b=G.btn.find(b=>b.id=='start');tapAt(b.x+5,b.y+5);step(.2);shot('a1_world');
+if(SCEN=='save'||SCEN=='hearth'||SCEN=='ui8'||SCEN=='trend'){}else if(SCEN=='s3')(async()=>{await new Promise(r=>setTimeout(r,400));step(.2);const G=__G;shot('a0_title');let b=G.btn.find(b=>b.id=='start');tapAt(b.x+5,b.y+5);step(.2);shot('a1_world');
  const wk=process.env.WORLD||'wa';b=G.btn.find(b=>b.id=='world'&&b.k==wk);tapAt(b.x+5,b.y+5);step(.1);if(process.env.FOE){b=G.btn.find(b=>b.id=='foe'&&b.k==process.env.FOE);tapAt(b.x+5,b.y+5)}step(.1);b=G.btn.find(b=>b.id=='go');tapAt(b.x+5,b.y+5);step(.3);shot('a2_day');
  step(8);shot('a3_work');console.log('res',JSON.stringify(G.S.res[0]),'jobs',G.S.workers(0).map(q=>q.job&&q.job.t).join());
  b=G.btn.find(b=>b.id=='build');tapAt(b.x+5,b.y+5);step(.1);shot('a4_menu');b=G.btn.find(b=>b.id=='bk'&&b.k=='house');tapAt(b.x+5,b.y+5);step(.1);
@@ -124,3 +124,10 @@ else (async()=>{await new Promise(r=>setTimeout(r,300));step(.2);const G=__G;con
  const th=G.btn.find(b=>b.id=='thrust');tapAt(th.x+5,th.y+5);step(.4);shot('07_thrust');
  step(20);shot('08_later');step(30);shot('09_end');
 })();
+// 進む速さと試合後のグラフ
+if(SCEN=='trend')(async()=>{await new Promise(r=>setTimeout(r,300));step(.2);const G=__G;shot('t0_title');G.set.speed=3;G.set.cpu='hard';G.set.cpu0='hard';G.set.world='wa';G.set.foe='kikai';
+ let b=G.btn.find(b=>b.id=='watch');tapAt(b.x+5,b.y+5);step(.2);b=G.btn.find(b=>b.id=='go');if(b){tapAt(b.x+5,b.y+5);step(.2)}console.log('mode',G.mode,'watch',G.set.watch);
+ const t0=Date.now();let s0=G.S.tick,f=0;step(10);console.log('ticks in 10s',G.S.tick-s0);
+ while(G.mode!='over'&&f++<20000){if(G.mode=='morning'){const d=G.btn.find(b=>b.id=='day');if(d)tapAt(d.x+5,d.y+5)}step(1)}
+ shot('t1_over');console.log('over',G.S.over,'samples',G.S.trend.length);b=G.btn.find(b=>b.id=='ovtab');tapAt(b.x+5,b.y+5);step(.1);shot('t2_trend');
+ for(const k of [1,2,5]){b=G.btn.find(b=>b.id=='ovm'&&b.k==k);tapAt(b.x+5,b.y+5);step(.1);shot('t3_m'+k)}G.mode='pause';G.ovTab=0;step(.1);shot('t4_pause')})();

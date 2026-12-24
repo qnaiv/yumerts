@@ -1,6 +1,6 @@
 // ネムリノクニのオフライン用。最初に開いたときに全部をしまい、次からは電波がなくても遊べる
 // ファイルを変えたら VER を上げる（古いしまい物を消して入れ直す）
-const VER='nemuri-v1';
+const VER='nemuri-v2';
 const FILES=['./','index.html','game.css','manifest.webmanifest','font-license.txt','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png',
  ...['font','util','data','map','path','sim','match','ai','theme','art','art_world','art_world2','view','draw','guide','hud','trans','sound','input','main'].map(f=>'js/'+f+'.js')];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VER).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});

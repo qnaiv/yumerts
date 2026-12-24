@@ -1,12 +1,12 @@
 // 始まり。固定の30回/秒で計算を進め、描画は画面の速さで間を補う
 const G={mode:'title',sel:[],det:new Set(),cam:{x:0,y:0,z:1},LW:640,LH:360,rot:0,t:0,alpha:0,btn:[],ui:{fx:[],hint:1,orders:0,n:0,lastTap:null},me:0,
- set:{cpu:'easy',rules:1,world:'wa',foe:'any'},info:0,shake:0,rec:{idle:[0,0],easy:[0,0],normal:[0,0],hard:[0,0]},saved:null,help:0,isFull:false,place:null,bmenu:0,armB:0,selB:0};
+ set:{cpu:'easy',rules:1,speed:1,world:'wa',foe:'any'},info:0,shake:0,rec:{idle:[0,0],easy:[0,0],normal:[0,0],hard:[0,0]},saved:null,help:0,isFull:false,place:null,bmenu:0,armB:0,selB:0};
 function load(k,d){try{const s=localStorage.getItem(k);return s?{...d,...JSON.parse(s)}:d}catch(e){return d}}
 function saveSet(G){try{localStorage.setItem('nemuri.set3',JSON.stringify(G.set))}catch(e){}}
 function saveRec(G){try{localStorage.setItem('nemuri.rec3',JSON.stringify(G.rec))}catch(e){}}
 // 試合を始める。種は毎回変わり、決まりの順と配られる札が変わる
 // 保存：計算は同じ命令で同じ結果になるので、試合の種と自分の命令の列だけを毎朝しまう。続きからは頭から打ち直す
-function newMatch(G,seed){seed=seed||(Date.now()&0x7fffffff)%100000+1;const S=newSim(G.set,seed);G.S=S;G.seed=seed;G.log=[];G.cpu=new Cpu(S,1,G.set.cpu);G.cpu0=G.set.watch?new Cpu(S,0,G.set.cpu0||G.set.cpu):null;if(G.cpu0)G.ui.hint=0;G.recorded=0;G.ui.hint=1;G.ui.orders=0;
+function newMatch(G,seed){seed=seed||(Date.now()&0x7fffffff)%100000+1;const S=newSim(G.set,seed);G.S=S;G.seed=seed;G.log=[];G.cpu=new Cpu(S,1,G.set.cpu);G.cpu0=G.set.watch?new Cpu(S,0,G.set.cpu0||G.set.cpu):null;if(G.cpu0)G.ui.hint=0;G.recorded=0;G.ovTab=0;G.ui.hint=1;G.ui.orders=0;
  S.push0=S.push.bind(S);S.push=c=>{if(c.team==G.me&&!G.replay)G.log.push({...c,at:S.tick});S.push0(c)};const sd=S.startDay.bind(S);S.startDay=()=>{if(S.phase=='morning'&&!G.replay)G.log.push({t:'_day',at:S.tick});sd()};
  useTerrain(S.M);G.sel=[];G.det=new Set();G.acc=0;G.overAt=0;G.ghost=null;G.drawPath=null;G.ui.fx=[];G.info=0;G.place=null;G.bmenu=0;G.armB=0;G.selB=0;G.cam.z=1.5;const h=S.hearth(G.me);centerOn(G,h.u,h.v-4)}
 function saveGame(G){const S=G.S;if(!S||S.over||G.set.watch)return;const sv={v:4,set:{...G.set},seed:G.seed,log:G.log,tick:S.tick,day:S.day};try{localStorage.setItem('nemuri.save4',JSON.stringify(sv));G.saved=sv}catch(e){}}
@@ -56,7 +56,7 @@ function frame(now){const dt=Math.min(.1,(now-(G.last||now))/1000);G.last=now;G.
  if(G.mode=='play'&&!S.over&&picking){G.alpha=1;if(G.cpu0){G.cpu0.next=0;G.cpu0.step()}}
  else if(G.mode=='play'&&!S.over&&G.tr){G.alpha=1}
  else if(G.mode=='play'&&!S.over&&G.doze){G.alpha=1;G.doze.t+=dt;G.dozeK=clamp(G.doze.t/(DOZE.sec*.8));if(G.doze.t>=DOZE.sec){G.doze=null;G.dozed=S.day;G.acc=0}}
- else if(G.mode=='play'&&!S.over){G.acc+=dt;while(G.acc>=DT&&S.phase!='morning'&&!S.over&&!G.tr&&!G.doze){
+ else if(G.mode=='play'&&!S.over){G.acc+=dt*(G.set.speed||1);while(G.acc>=DT&&S.phase!='morning'&&!S.over&&!G.tr&&!G.doze){
    // 日暮れの終わり：時計を止めて、民が眠りにつく
    if(S.phase=='day'&&S.pt+1>=S.len*TICK&&G.dozed!=S.day){G.doze={t:0};G.dozeK=0;break}
    // 昼→夢・夢→朝の境目：めくる前の絵を取り、1歩進めて、まぶたの演出に入る（その間は止まる）
