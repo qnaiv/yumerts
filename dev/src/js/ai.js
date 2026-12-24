@@ -119,6 +119,8 @@ class Cpu{
     const g=mine.filter(q=>dist(q.u,q.v,h.u,h.v)<5&&!busy(q));const tg=th.slice().sort((a,b)=>dist(a.u,a.v,h.u,h.v)-dist(b.u,b.v,h.u,h.v))[0];if(g.length&&dist(tg.u,tg.v,h.u,h.v)<7){S.push({t:'atk',team:t,ids:g.map(q=>q.id),target:tg.id});return true}return false}
    // 賢いCPUは、自分たちのかたまりに一番近い敵へ全員で当たり、倒したら次へ（数で囲み返す）
    if(C.smart&&near.length){const cu=near.reduce((a,q)=>a+q.u,0)/near.length,cv=near.reduce((a,q)=>a+q.v,0)/near.length;let f=this.df&&S.get(this.df);if(!f||f.dead||f.down||dist(cu,cv,f.u,f.v)>8){f=null;let fd=1e9;for(const x of foe){const d=dist(cu,cv,x.u,x.v);if(d<fd){fd=d;f=x}}this.df=f&&f.id}
+    // 今の相手より倍近く弱った敵がかたまりのすぐそば（4マス以内）にいれば乗り換える（3秒に1回まで）
+    if(f&&S.tick>=(this.dfT||0)){const w=foe.filter(x=>!x.down&&x.id!=f.id&&x.hp<f.hp*.6&&near.some(m=>dist(m.u,m.v,x.u,x.v)<4)).sort((a,b)=>a.hp-b.hp)[0];if(w){f=w;this.df=w.id;this.dfT=S.tick+TICK*3}}
     const ids=near.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==f.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:f.id});return true}return false}
    const ids=near.filter(q=>!busy(q)).slice(0,12).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:e.id});return true}return false}
   return this.defendDay(th,e,mine,foe,home)}
@@ -129,7 +131,11 @@ class Cpu{
   const mine=S.b.filter(b=>b.team==t&&!b.dead&&b.k=='house'&&S.u.some(q=>q.home==b.id&&q.dsleep));
   if(this.C.race>1)for(const b of mine){const e=S.alive(1-t).filter(q=>!q.down&&dist(q.u,q.v,b.u,b.v)<b.r+2);if(e.length&&dist(cu,cv,b.u,b.v)<8){const tg=e.sort((a,c)=>a.hp-c.hp)[0];const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:tg.id});return true}return false}}
   // 道をふさぐ敵（2.5マス以内）は倒してから
-  let ob=this.rb&&S.get(this.rb);if(ob&&(ob.dead||ob.gone||ob.down||!L.some(m=>dist(m.u,m.v,ob.u,ob.v)<4)))ob=null;const blk=this.C.race>1&&!ob?S.alive(1-t).filter(q=>!q.down&&L.some(m=>dist(m.u,m.v,q.u,q.v)<2.5)):[];if(ob||blk.length){const tg=ob||blk.sort((a,c)=>a.hp-c.hp)[0];this.rb=tg.id;const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length)S.push({t:'atk',team:t,ids,target:tg.id});return true}this.rb=0;
+  let ob=this.rb&&S.get(this.rb);if(ob&&(ob.dead||ob.gone||ob.down||!L.some(m=>dist(m.u,m.v,ob.u,ob.v)<4)))ob=null;
+  // 道をふさぐ敵（2.5マス以内）と、近くの弱った敵（4マス以内で体力4割未満）。今の相手より倍以上弱い敵が近くにいれば乗り換える（3秒に1回まで）
+  const near=this.C.race>1?S.alive(1-t).filter(q=>!q.down&&L.some(m=>{const d=dist(m.u,m.v,q.u,q.v);return d<2.5||d<4&&q.hp<q.mx*.4})):[];
+  if(ob&&near.length&&S.tick>=(this.rbT||0)){const w=near.sort((a,c)=>a.hp-c.hp)[0];if(w.id!=ob.id&&w.hp<ob.hp*.6){ob=w;this.rbT=S.tick+TICK*3}}
+  if(ob||near.length){const tg=ob||near.sort((a,c)=>a.hp-c.hp)[0];if(tg.id!=this.rb)this.rbT=S.tick+TICK*3;this.rb=tg.id;const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length)S.push({t:'atk',team:t,ids,target:tg.id});return true}this.rb=0;
   const occ=new Set(S.u.filter(q=>q.team!=t&&q.dsleep).map(q=>q.home));let tg=this.rt&&S.b.find(b=>b.id==this.rt&&!b.dead&&b.team!=t);if(tg&&!occ.has(tg.id)&&S.b.some(b=>b.team!=t&&!b.dead&&occ.has(b.id)))tg=null;let bd=1e9;if(!tg)for(const b of S.b){if(b.team==t||b.dead||b.k!='house')continue;const d=dist(cu,cv,b.u,b.v)-(occ.has(b.id)?10:0);if(d<bd){bd=d;tg=b}}
   if(!tg)tg=S.hearth(1-t);if(!tg)return false;this.rt=tg.id;const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length)S.push({t:'atk',team:t,ids,target:tg.id});return true}
  // 強さの目安：体力×攻撃。弱っていれば小さい。巫は戦えない
