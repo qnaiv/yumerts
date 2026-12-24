@@ -124,8 +124,7 @@ class Cpu{
   return this.defendDay(th,e,mine,foe,home)}
  race(){const S=this.S,t=this.team,L=S.alive(t).filter(q=>(q.kind!='bare'&&q.kind!='miko')||q.beast);if(!L.length)return this.defend();
   const cu=L.reduce((a,q)=>a+q.u,0)/L.length,cv=L.reduce((a,q)=>a+q.v,0)/L.length;
-  // 夢の終わりが近ければ、敵の炉の守り火に焼かれないよう自分の里へ戻る（朝は昼で、倒れると死ぬ）
-  if(S.left<(this.C.race>1?11:9)){const h=S.hearth(t)||S.M.spawn[t],eh=S.hearth(1-t)||S.M.spawn[1-t],deep=q=>this.C.race>1?dist(q.u,q.v,eh.u,eh.v)<dist(q.u,q.v,h.u,h.v):dist(q.u,q.v,eh.u,eh.v)<HEARTH_FIRE.r+4,far=L.filter(q=>deep(q)&&!(q.q[0]&&q.q[0].k=='move'));if(far.length){S.push({t:'move',team:t,ids:far.map(q=>q.id),u:h.u,v:h.v+(t?3:-3)});return true}if(L.every(q=>!deep(q)))return this.defend();return true}
+  // 朝は夢に入る前の場所へ戻るので、夢の終わりまで攻め続ける
   // 自分の灯りの家に敵が取りつき、その家が兵のかたまりから8マス以内なら守る
   const mine=S.b.filter(b=>b.team==t&&!b.dead&&b.k=='house'&&S.u.some(q=>q.home==b.id&&q.dsleep));
   if(this.C.race>1)for(const b of mine){const e=S.alive(1-t).filter(q=>!q.down&&dist(q.u,q.v,b.u,b.v)<b.r+2);if(e.length&&dist(cu,cv,b.u,b.v)<8){const tg=e.sort((a,c)=>a.hp-c.hp)[0];const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:tg.id});return true}return false}}

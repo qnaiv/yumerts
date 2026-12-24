@@ -291,6 +291,8 @@ class Sim{
   for(let t=0;t<2;t++){if(this.has(t,'nemuri1'))this.res[t].drop+=this.slept[t]*3;this.slept[t]=0}
   for(const q of this.u)if(!q.gone&&q.sleep&&(!q.home||!this.get(q.home)||this.get(q.home).dead)){if(this.home(q))q.homeless=0;else this.perish(q,'house')}
   const woke=[0,0],wokeS=[0,0];for(const q of this.u){if(q.gone)continue;if(q.sleep){q.homeless=0;q.sleep=0;q.dead=0;q.hp=q.mx;q.q=[];q.sw=-1;woke[q.team]++;if(q.kind!='bare')wokeS[q.team]++;this.fx.push({k:'wake',u:q.u,v:q.v,t:this.tick})}q.job=null;q.work=0;q.armT=0;q.q=q.q.filter(o=>o.k!='arm')}
+  // 夢に入る前の場所を控える。朝はここへ戻る（両国同じ）
+  for(const q of this.u)if(!q.gone&&!q.dead&&!q.beast){q.preU=q.u;q.preV=q.v;q.preF=[q.fu,q.fv]}
   // 眠り手：武器のない民は家へ帰って眠る（家の中にいるので戦えず、狙われない）。家がなければ起きたまま
   this.dreamers=[0,0];for(const q of this.u){if(q.gone||q.dead||q.beast||q.kind!='bare')continue;const h=this.get(q.home);if(!h||h.dead||!h.done)continue;this.unsq(q);q.dsleep=1;q.dead=(this.tick||1);q.q=[];q.guard=0;q.u=q.pu=h.u;q.v=q.pv=h.v;this.dreamers[q.team]++}
   // 夜の入り：持っていない札から3枚配る
@@ -304,7 +306,7 @@ class Sim{
   for(const q of this.u)if(q.beast&&!q.gone){q.rest=1;q.dead=(this.tick||1);q.q=[];q.guard=0;this.unsq(q)}
   for(const b of this.b){if(b.dead){if(b.dead>=this.tick-this.pt)sum[b.team].lost.push(b.k);continue}if(b.hp<b.hp0)b.hp=b.hp0-(b.hp0-b.hp)/2;b.fire=0;b.ext=0;b.crack=0}
   for(const q of this.u){if(q.gone)continue;if(q.dsleep){q.dsleep=0;q.dead=0;q.hp=q.mx;if(!q.home||!this.get(q.home)||this.get(q.home).dead)this.home(q);const H=this.get(q.home)||this.hearth(q.team);if(H){const[u,v]=this.M.near(H.u,H.v+H.h/2+.3);q.u=q.pu=u;q.v=q.pv=v}continue}if(q.down){q.down=0;const h=this.get(q.home);if(!h||h.dead){if(!this.home(q)){this.lieHomeless(q);sum[q.team].sleep++;sum[q.team].homeless=(sum[q.team].homeless||0)+1;this.slept[q.team]++;continue}}q.sleep=1;q.dead=(this.tick||1);q.q=[];const H=this.get(q.home),[u,v]=this.M.near(H.u,H.v+H.h/2+.3);q.u=q.pu=u;q.v=q.pv=v;sum[q.team].sleep++;this.slept[q.team]++}
-   else if(!q.beast){q.hp=q.mx;q.q=[];q.guard=0;q.pray=null;q.dash=null;q.hold=0}}
+   else if(!q.beast){q.hp=q.mx;q.q=[];q.guard=0;q.pray=null;q.dash=null;q.hold=0;if(q.preU!=null){q.u=q.pu=q.preU;q.v=q.pv=q.preV;q.fu=q.preF[0];q.fv=q.preF[1]}}q.preU=null}
   this.hist.push({day:this.day,rule:this.rule,card:this.picked.slice(),stats:this.stats.map(s=>({...s,route:{...s.route}})),route:[this.route(0),this.route(1)],sum,people:[this.people(0).length,this.people(1).length]});
   this.morning=sum;setRule(this.M,'');this.rule='';this.phase='morning';this.pt=0;this.fx=[];this.arrows=[];this.echo=[];this.moons=[];
   this.ev.push({k:'morning',day:this.day});
