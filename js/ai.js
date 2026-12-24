@@ -125,14 +125,14 @@ class Cpu{
  race(){const S=this.S,t=this.team,L=S.alive(t).filter(q=>(q.kind!='bare'&&q.kind!='miko')||q.beast);if(!L.length)return this.defend();
   const cu=L.reduce((a,q)=>a+q.u,0)/L.length,cv=L.reduce((a,q)=>a+q.v,0)/L.length;
   // 夢の終わりが近ければ、敵の炉の守り火に焼かれないよう自分の里へ戻る（朝は昼で、倒れると死ぬ）
-  if(S.left<9){const h=S.hearth(t)||S.M.spawn[t],eh=S.hearth(1-t),far=L.filter(q=>eh&&dist(q.u,q.v,eh.u,eh.v)<HEARTH_FIRE.r+4&&!(q.q[0]&&q.q[0].k=='move'));if(far.length){S.push({t:'move',team:t,ids:far.map(q=>q.id),u:h.u,v:h.v+(t?3:-3)});return true}if(eh&&L.every(q=>dist(q.u,q.v,eh.u,eh.v)>=HEARTH_FIRE.r+4))return this.defend()}
+  if(S.left<(this.C.race>1?11:9)){const h=S.hearth(t)||S.M.spawn[t],eh=S.hearth(1-t)||S.M.spawn[1-t],deep=q=>this.C.race>1?dist(q.u,q.v,eh.u,eh.v)<dist(q.u,q.v,h.u,h.v):dist(q.u,q.v,eh.u,eh.v)<HEARTH_FIRE.r+4,far=L.filter(q=>deep(q)&&!(q.q[0]&&q.q[0].k=='move'));if(far.length){S.push({t:'move',team:t,ids:far.map(q=>q.id),u:h.u,v:h.v+(t?3:-3)});return true}if(L.every(q=>!deep(q)))return this.defend();return true}
   // 自分の灯りの家に敵が取りつき、その家が兵のかたまりから8マス以内なら守る
   const mine=S.b.filter(b=>b.team==t&&!b.dead&&b.k=='house'&&S.u.some(q=>q.home==b.id&&q.dsleep));
   if(this.C.race>1)for(const b of mine){const e=S.alive(1-t).filter(q=>!q.down&&dist(q.u,q.v,b.u,b.v)<b.r+2);if(e.length&&dist(cu,cv,b.u,b.v)<8){const tg=e.sort((a,c)=>a.hp-c.hp)[0];const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:tg.id});return true}return false}}
   // 道をふさぐ敵（2.5マス以内）は倒してから
-  const blk=this.C.race>1?S.alive(1-t).filter(q=>!q.down&&L.some(m=>dist(m.u,m.v,q.u,q.v)<2.5)):[];if(blk.length){const tg=blk.sort((a,c)=>a.hp-c.hp)[0];const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:tg.id});return true}return false}
-  const occ=new Set(S.u.filter(q=>q.team!=t&&q.dsleep).map(q=>q.home));let tg=null,bd=1e9;for(const b of S.b){if(b.team==t||b.dead||b.k!='house')continue;const d=dist(cu,cv,b.u,b.v)-(occ.has(b.id)?10:0);if(d<bd){bd=d;tg=b}}
-  if(!tg)tg=S.hearth(1-t);if(!tg)return false;const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length){S.push({t:'atk',team:t,ids,target:tg.id});return true}return false}
+  let ob=this.rb&&S.get(this.rb);if(ob&&(ob.dead||ob.gone||ob.down||!L.some(m=>dist(m.u,m.v,ob.u,ob.v)<4)))ob=null;const blk=this.C.race>1&&!ob?S.alive(1-t).filter(q=>!q.down&&L.some(m=>dist(m.u,m.v,q.u,q.v)<2.5)):[];if(ob||blk.length){const tg=ob||blk.sort((a,c)=>a.hp-c.hp)[0];this.rb=tg.id;const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length)S.push({t:'atk',team:t,ids,target:tg.id});return true}this.rb=0;
+  const occ=new Set(S.u.filter(q=>q.team!=t&&q.dsleep).map(q=>q.home));let tg=this.rt&&S.b.find(b=>b.id==this.rt&&!b.dead&&b.team!=t);if(tg&&!occ.has(tg.id)&&S.b.some(b=>b.team!=t&&!b.dead&&occ.has(b.id)))tg=null;let bd=1e9;if(!tg)for(const b of S.b){if(b.team==t||b.dead||b.k!='house')continue;const d=dist(cu,cv,b.u,b.v)-(occ.has(b.id)?10:0);if(d<bd){bd=d;tg=b}}
+  if(!tg)tg=S.hearth(1-t);if(!tg)return false;this.rt=tg.id;const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length)S.push({t:'atk',team:t,ids,target:tg.id});return true}
  // 強さの目安：体力×攻撃。弱っていれば小さい。巫は戦えない
  pow(q){if(q.beast)return 1500*q.hp/q.mx;const K=KIND[q.kind];return q.kind=='miko'?20:K.hp*K.atk/K.cd*(q.hp/q.mx)*(q.kind=='bow'?1.3:1)}
  // 昼の守り。昼に倒れた民は死に、寝込んでいる民は家を壊されると死ぬので、家と民を守ることが何より大事
