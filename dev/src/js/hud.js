@@ -122,7 +122,11 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
   txt(g,tr?'今夜の'+T.night+'：'+RULES[tr].name:'今夜の決まりなし',x+12,y+10,'#ffe08a',12);if(tr)txt(g,RULES[tr].desc,x+12,y+28,'#ece3cc',10);
   L.forEach((c,i)=>{const C2=CARDS[c],rw=C2.rows;card(g,x+12,y+48+i*30,c,1);txt(g,C2.name+'　'+rw[0][1],x+34,y+47+i*30,'#ffe08a',10);txt(g,rw[2].slice(1).join(' '),x+34,y+60+i*30,'#ece3cc',10)})}
  if(!choosing)tutPanel(g,G);
- if(G.set.watch&&G.cpu0){const PN={rush:'速攻',boom:'内政',harass:'嫌がらせ',turtle:'守り'},pn=c=>PN[c.plan]||'';txt(g,`観戦中　手前 ${T.worlds[S.worlds[0]].name}・${pn(G.cpu0)}　奥 ${T.worlds[S.worlds[1]].name}・${pn(G.cpu)}`,W/2,y0-34,'#c9a8ff',10,1,'#17131c')}
+ if(G.set.watch&&G.cpu0){const PN={rush:'速攻',boom:'内政',harass:'嫌がらせ',turtle:'守り'},pn=c=>(PN[c.plan]||'')+(c.plan2?'＋'+PN[c.plan2]:'');txt(g,`観戦中　手前 ${T.worlds[S.worlds[0]].name}・${pn(G.cpu0)}　奥 ${T.worlds[S.worlds[1]].name}・${pn(G.cpu)}`,W/2,y0-34,'#c9a8ff',10,1,'#17131c')}
+  // それぞれのCPUがいま使っている手（新しい順に3つ、古いものは薄く）
+  {const AN={race:'灯りの家を狙う',blocker:'道をふさぐ敵を倒す',weakSwitch:'弱った敵へ乗り換え',litDefend:'灯りの家を守る',readOpp:'守りを2人残す',preserve:'兵を逃がして温存',wait:'自陣で待ち構え',beastFront:'生き物を先頭に',guard:'盾を構える',raidWork:'働き手を狩る',rushRaid:'昼に攻め込む',raidBack:'狩りから引き上げ',hearthDef:'守り火で迎え撃つ',advance:'前へ出て並ぶ',summon:'召喚',flank:'回り込む',castleRush:'城のため蓄える',gather:'炉に集まって当たる',focus:'全員で1人に当たる'};
+   const show=(c,x,al)=>{(c.acts||[]).slice(0,3).forEach((a,i)=>{const age=(S.tick-a.t)/TICK;if(age>20)return;txt(g,AN[a.id]||a.id,x,y0-48-i*12,age<4?'#ffe08a':'#b8a8d8',10,al,'#17131c')})};
+   show(G.cpu0,W/2-8,2);show(G.cpu,W/2+8,0)}
  for(const f of G.ui.fx)if(f.k=='note'){const a=G.t-f.t;if(a>2)continue;g.globalAlpha=clamp(2-a);txt(g,f.s,W/2,y0-62,f.c||'#fff6d8',12,1,'#17131c');g.globalAlpha=1}
  if(G.ui.hint>0&&!choosing&&!G.place&&!G.bmenu&&!G.armB&&!G.selB&&!G.sel.length&&!G.infoU){const a=clamp(G.ui.hint);g.globalAlpha=a;txt(g,G.sel.length?T.hint.sel:n?T.hint.none:T.hint.day,W/2,y0-16,'#fff6d8',10,1,'#17131c');g.globalAlpha=1}
 }
