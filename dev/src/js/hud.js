@@ -36,8 +36,12 @@ function cardPic(g,x,y,w,h,pic){const n=1,man=(k,X,fl,a=1,col)=>{const o=PSPR[k]
 const nm=k=>T.builds[k]||k;
 function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.res[me];
  // 小地図（左上）
- const mi=VW.mini[n],ms=1.5,mw=Math.round(mi.width*ms),mh=Math.round(mi.height*ms);panel(g,2,2,mw+8,mh+8,n?'#6377bd':'#8f7440');g.drawImage(mi,6,6,mw,mh);G.btn.push({id:'mini',x:2,y:2,w:mw+8,h:mh+8});
- const mp=(u,v)=>[6+(S.M.N+1+(u-v))*ms,6+(1+(u+v)/2)*ms];
+ const P=G.port,TOP=P?G.topH:H-BAND;
+ // 縦持ち：下半分は操作の場。左に大きい小地図、右にボタン、下に隊の札
+ if(P){R(g,0,TOP,W,H-TOP,'#17131c');R(g,0,TOP,W,2,n?'#6377bd':'#e9a83a')}
+ const mi=VW.mini[n],ms=P?Math.max(1.5,Math.min((W-140)/mi.width,(H-TOP-BAND-96)/mi.height)):1.5,mw=Math.round(mi.width*ms),mh=Math.round(mi.height*ms),mx0=2,my0=P?TOP+6:2;G.mm={ox:mx0+4,oy:my0+4,ms};
+ panel(g,mx0,my0,mw+8,mh+8,n?'#6377bd':'#8f7440');g.drawImage(mi,mx0+4,my0+4,mw,mh);G.btn.push({id:'mini',x:mx0,y:my0,w:mw+8,h:mh+8});
+ const mp=(u,v)=>[mx0+4+(S.M.N+1+(u-v))*ms,my0+4+(1+(u+v)/2)*ms];
  // 小地図に3本の道の線（崖道・橋・林）
  if(S.M.paths)for(const pts of S.M.paths)for(let i=1;i<pts.length;i++)pline(g,mp(...pts[i-1]),mp(...pts[i]),'#e8d49a');
  for(const b of S.b)if(!b.dead){const p=mp(b.u,b.v);R(g,p[0]-2,p[1]-1,b.k=='hearth'?5:3,b.k=='hearth'?4:2,b.team==me?'#bcd8ff':'#ffb0a0')}
@@ -45,10 +49,15 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
  if((G.t*5|0)&1){for(const b of S.b)if(!b.dead&&b.team==me&&b.hitT&&S.tick-b.hitT<TICK*3){const p=mp(b.u,b.v);R(g,p[0]-3,p[1]-2,7,5,'#ff3a2a')}for(const q of S.u)if(!q.dead&&q.team==me&&S.tick-q.hitT<TICK*3){const p=mp(q.u,q.v);R(g,p[0]-2,p[1]-2,4,4,'#ff3a2a')}}
  for(const q of S.u)if(!q.dead){const p=mp(q.u,q.v);R(g,p[0]-1,p[1]-1,q.beast?3:2,q.beast?3:2,q.team==me?'#7ab4ff':'#ff6a4a')}
  if(S.rule=='moon')for(const m of S.moons)if(m.set==1)for(const sp of m.spots){const p=mp(...sp);if((G.t*6|0)&1)R(g,p[0]-2,p[1]-1,4,3,'#ffe08a')}
- {const a=screenToTile(S.M,G.cam,0,26),b=screenToTile(S.M,G.cam,W,H-BAND),c=screenToTile(S.M,G.cam,W,26),d=screenToTile(S.M,G.cam,0,H-BAND);const ps=[a,b,c,d].map(p=>mp(...p));const x0=clamp(Math.min(...ps.map(p=>p[0])),4,mw+6),x1=clamp(Math.max(...ps.map(p=>p[0])),4,mw+6),y0=clamp(Math.min(...ps.map(p=>p[1])),4,mh+6),y1=clamp(Math.max(...ps.map(p=>p[1])),4,mh+6);pline(g,[x0,y0],[x1,y0],'#ffe08a');pline(g,[x0,y1],[x1,y1],'#ffe08a');pline(g,[x0,y0],[x0,y1],'#ffe08a');pline(g,[x1,y0],[x1,y1],'#ffe08a')}
- btn(G,g,'zoom',2,mh+12,58,24,G.cam.z<1.5?'近づく':'離れる',{z:10});
+ {const a=screenToTile(S.M,G.cam,0,26),b=screenToTile(S.M,G.cam,W,TOP),c=screenToTile(S.M,G.cam,W,26),d=screenToTile(S.M,G.cam,0,TOP);const ps=[a,b,c,d].map(p=>mp(...p));const x0=clamp(Math.min(...ps.map(p=>p[0])),mx0+2,mx0+mw+6),x1=clamp(Math.max(...ps.map(p=>p[0])),mx0+2,mx0+mw+6),y0=clamp(Math.min(...ps.map(p=>p[1])),my0+2,my0+mh+6),y1=clamp(Math.max(...ps.map(p=>p[1])),my0+2,my0+mh+6);pline(g,[x0,y0],[x1,y0],'#ffe08a');pline(g,[x0,y1],[x1,y1],'#ffe08a');pline(g,[x0,y0],[x0,y1],'#ffe08a');pline(g,[x1,y0],[x1,y1],'#ffe08a')}
+ btn(G,g,'zoom',P?mx0:2,P?my0+mh+12:mh+12,P?mw+8:58,24,G.cam.z<1.5?'近づく':'離れる',{z:10});
+ // 縦持ち：小地図の下に国のようす（大きい字の資源・民・今夜の決まり）
+ if(P){const sy=my0+mh+42,sh=H-BAND-56-sy;if(sh>40){panel(g,mx0,sy,mw+8,sh,'#8f7440');const R1=S.res[me],pop=S.people(me).length;
+  [[T.res.food,R1.food|0,'#c8e06a'],[T.res.mat,R1.mat|0,'#d6a466'],[T.res.drop,R1.drop|0,'#8fd0d6'],[T.people,pop+'/'+S.limit(me),'#ece3cc']].forEach(([k,v,c],i)=>{const x=mx0+10+i*Math.floor((mw-4)/4);txt(g,k,x,sy+8,'#b8b0c8',10);txt(g,String(v),x,sy+22,c,12)});
+  if(sh>70){const ord=S.opt.rules,tr=ord.length?ord[(n?S.day-1:S.day)%ord.length]:'';txt(g,(n?'今夜の':'次の')+T.night+'：'+(tr?RULES[tr].name:'決まりなし'),mx0+10,sy+44,'#ffe08a',10)}
+  if(sh>92&&G.set.watch&&G.cpu0)txt(g,'観戦中：作戦と手は右上の札',mx0+10,sy+62,'#c9a8ff',10)}}
  // 時計（何日目・昼か夢か・残りの輪）
- const cw=150,cx=mw+14,left=S.left,hot=S.dusk||(n&&left<=10);panel(g,cx,-3,cw,30,hot?'#c8623c':n?'#6377bd':'#8f7440');
+ const cw=150,cx=P?4:mw+14,left=S.left,hot=S.dusk||(n&&left<=10);panel(g,cx,-3,cw,30,hot?'#c8623c':n?'#6377bd':'#8f7440');
  txt(g,n?T.nightNo(S.day):T.dayNo(S.day),cx+8,4,'#ece3cc');txt(g,n?T.night:S.phase=='morning'?'朝':S.dusk?T.dusk:T.day,cx+60,4,n?'#8fd0d6':S.dusk?'#ff9a4a':'#ffe08a');
  {const k=left/S.len,rx=cx+cw-20,ry=13;for(let i=0;i<32;i++){const a=-Math.PI/2+i/32*TAU;R(g,rx+Math.cos(a)*8,ry+Math.sin(a)*8,1,1,i/32<k?(hot?'#ff8a5a':'#ffe08a'):'#3a3450')}txt(g,Math.ceil(left),rx,ry-7,hot?'#ff8a5a':'#ece3cc',10,1)}
  // 資源と民の数
@@ -88,12 +97,12 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
   if(k=='ungroup')btn(G,g,k,x,y,bw,h,T.ungroup,{sub:T.squad(exact),z:10});
   if(k=='stop')btn(G,g,k,x,y,bw,h,SKILL.stop.name,{dis:!selU.length})});
  // 左：種類ごとに画面内を全部選ぶ
- const mine=S.u.filter(q=>q.team==me&&!q.dead),ks=['all',...['bare','spear','shield','bow','miko','maw'].filter(k=>mine.some(q=>q.kind==k))],th=Math.min(28,Math.floor((H-BAND-mh-56)/ks.length)-3);
- ks.forEach((k,i)=>{const y=y0-6-(ks.length-i)*(th+3),cnt=k=='all'?mine.length:mine.filter(q=>q.kind==k).length,on=selU.length&&selU.every(q=>k=='all'||q.kind==k)&&selU.length==cnt;btn(G,g,'type',4,y,44,th,k=='all'?T.all:KIND[k].short||KIND[k].name,{k,on,z:k=='all'?10:12});txt(g,cnt,44,y+2,on?'#fff6d8':'#8f7440',10,2)});
+ const mine=S.u.filter(q=>q.team==me&&!q.dead),ks=['all',...['bare','spear','shield','bow','miko','maw'].filter(k=>mine.some(q=>q.kind==k))],th=P?Math.min(34,Math.floor((H-BAND-TOP-60)/ks.length)-4):Math.min(28,Math.floor((H-BAND-mh-56)/ks.length)-3),rx=mx0+mw+14,rw2=W-rx-4,tw=P?Math.floor((rw2-6)/2):44;
+ ks.forEach((k,i)=>{const y=P?TOP+40+i*(th+4):y0-6-(ks.length-i)*(th+3),tx=P?rx:4,cnt=k=='all'?mine.length:mine.filter(q=>q.kind==k).length,on=selU.length&&selU.every(q=>k=='all'||q.kind==k)&&selU.length==cnt;btn(G,g,'type',tx,y,tw,th,k=='all'?T.all:KIND[k].short||KIND[k].name,{k,on,z:k=='all'?10:12});txt(g,cnt,tx+tw,y+2,on?'#fff6d8':'#8f7440',10,2)});
  // 建てる（昼だけ）。選ぶと、置く場所の影が出る。地面を押すかずらすと影が動き、「建てる」ボタンだけで決まる
  if(!n&&S.phase=='day'){
-  if(!G.place&&!G.bmenu&&!G.sel.length)btn(G,g,'build',54,y0-32,62,28,'建てる',{z:12});
-  {const bare=selU.filter(q=>q.team==me&&q.kind=='bare'&&!q.beast);if(bare.length&&!G.armB&&!G.place&&!G.bmenu&&S.phase=='day'&&!G.set.watch){const all=bare.every(q=>q.awake);btn(G,g,'awake',54,y0-32,96,28,all?'夢は家で眠る':'夢でも起こす',{on:all,z:10,sub:bare.length+'人'})}}
+  if(!G.place&&!G.bmenu&&(!G.sel.length||P))btn(G,g,'build',P?rx:54,P?TOP+6:y0-32,P?rw2:62,28,'建てる',{z:12});
+  {const bare=selU.filter(q=>q.team==me&&q.kind=='bare'&&!q.beast);if(bare.length&&!G.armB&&!G.place&&!G.bmenu&&S.phase=='day'&&!G.set.watch){const all=bare.every(q=>q.awake);btn(G,g,'awake',P?rx+tw+6:54,P?TOP+40:y0-32,P?tw:96,P?th:28,all?'夢は家で眠る':'夢でも起こす',{on:all,z:10,sub:bare.length+'人'})}}
   if(G.bmenu&&!G.place){const L=BUILD_MENU.concat(S.perk(me).wall?['wall']:[]).concat(S.hearth(me)||S.b.some(b=>b.team==me&&b.k=='hearth'&&!b.dead)?[]:['hearth']);const bw2=Math.min(70,Math.floor((W-120)/(L.length+1))-4);panel(g,50,y0-44,(L.length+1)*(bw2+4)+8,42,'#8f7440');
    L.forEach((k,i)=>{const D=BUILD[k],ok=R0.mat>=D.mat&&(!D.drop||R0.drop>=D.drop);btn(G,g,'bk',56+i*(bw2+4),y0-40,bw2,34,nm(k),{k,dis:!ok,sub:T.res.mat+D.mat+(D.drop?' '+T.res.drop+D.drop:''),z:12})});btn(G,g,'bmenuoff',56+L.length*(bw2+4),y0-40,bw2,34,'やめる',{z:10})}
   if(G.place){const P=G.place,D=BUILD[P.k];panel(g,50,y0-44,300,42,'#8f7440');txt(g,nm(P.k)+'　'+T.res.mat+D.mat,60,y0-40,'#ffe08a',12);txt(g,P.u==null?'置く場所の地面を押す':P.why||'場所は地面を押すかずらして決め、「建てる」で決まる',60,y0-24,P.why?'#ff8a70':'#ece3cc',10);
@@ -102,9 +111,9 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
  if(G.armB){const B=S.get(G.armB);if(!B||B.dead||S.phase=='morning')G.armB=0;else{const ks2=Object.keys(ARM).filter(k=>(ARM[k].at==B.k||k=='bare')&&S.canKind(me,k));const bw2=60;const pw=ks2.length*(bw2+4)+70;panel(g,W/2-pw/2,y0-50,pw,46,'#8f7440');txt(g,nm(B.k)+'で持ち替え（'+selU.filter(q=>!q.beast).length+'人・4秒）',W/2-pw/2+8,y0-47,'#ffe08a',10);
    ks2.forEach((k,i)=>btn(G,g,'arm',W/2-pw/2+8+i*(bw2+4),y0-34,bw2,28,KIND[k].name,{k,sub:ARM[k].mat?T.res.mat+ARM[k].mat:'ただ',z:12}));btn(G,g,'armno',W/2+pw/2-60,y0-34,52,28,'やめる',{z:10})}}
  // 説明の札（何も選んでいないときに建物・敵の民を押す）
- if(G.selB&&!G.armB){const B=S.get(G.selB);if(!B||B.dead)G.selB=0;else{const pw=Math.min(W-130,380),cs=B.team==me&&B.k=='hearth'&&!S.rank[me],px=W/2-pw/2,py=y0-6-66-(cs?28:0);G.btn.push({id:'selBoff',x:px,y:py,w:pw,h:66});infoCard(g,G,B,px,py,pw,66);
+ if(G.selB&&!G.armB){const B=S.get(G.selB);if(!B||B.dead)G.selB=0;else{const pw=Math.min(W-130,380),cs=B.team==me&&B.k=='hearth'&&!S.rank[me],px=W/2-pw/2,py=(P?TOP:y0)-6-66-(cs?28:0);G.btn.push({id:'selBoff',x:px,y:py,w:pw,h:66});infoCard(g,G,B,px,py,pw,66);
    if(cs){const why=S.canCastle(me);panel(g,px,py+66,pw,28,'#8f7440');btn(G,g,'castle',px+6,py+69,200,22,S.upT[me]>0?`城に上げ中（あと${Math.ceil(S.upT[me])}秒）`:`城に上げる 食${CASTLE.food}・材${CASTLE.mat}`,{on:!why,z:10});txt(g,'城：民'+CASTLE.cap+'人まで',px+214,py+74,'#b8b0c8',10)}}}
- if(G.infoU&&!G.sel.length){const q=S.get(G.infoU);if(!q||q.gone||q.dead&&!q.down&&!q.sleep)G.infoU=0;else{const pw=Math.min(W-130,380),px=W/2-pw/2,py=y0-72;G.btn.push({id:'infoUoff',x:px,y:py,w:pw,h:66});infoCard(g,G,q,px,py,pw,66)}}
+ if(G.infoU&&!G.sel.length){const q=S.get(G.infoU);if(!q||q.gone||q.dead&&!q.down&&!q.sleep)G.infoU=0;else{const pw=Math.min(W-130,380),px=W/2-pw/2,py=(P?TOP:y0)-72;G.btn.push({id:'infoUoff',x:px,y:py,w:pw,h:66});infoCard(g,G,q,px,py,pw,66)}}
  // 選んでいる間の帯
  if(G.sel.length&&!G.armB&&!G.place)selStrip(g,G,54,y0-40,bx0-60);
  // 範囲選択の四角
@@ -124,12 +133,12 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
   L.forEach((c,i)=>{const C2=CARDS[c],rw=C2.rows;card(g,x+12,y+48+i*30,c,1);txt(g,C2.name+'　'+rw[0][1],x+34,y+47+i*30,'#ffe08a',10);txt(g,rw[2].slice(1).join(' '),x+34,y+60+i*30,'#ece3cc',10)})}
  if(!choosing)tutPanel(g,G);
  // 観戦：それぞれのCPUの作戦と、いま使っている手（新しい順に3つ）を右上の札に出す
- if(G.set.watch&&G.cpu0){const PN={rush:'速攻',boom:'内政',harass:'嫌がらせ',turtle:'守り'},pn=c=>(PN[c.plan]||'')+(c.plan2?'＋'+PN[c.plan2]:'');const AN={race:'灯りの家を狙う',blocker:'道をふさぐ敵を倒す',weakSwitch:'弱った敵へ乗り換え',litDefend:'灯りの家を守る',readOpp:'守りを2人残す',preserve:'兵を逃がして温存',wait:'自陣で待ち構え',beastFront:'生き物を先頭に',guard:'盾を構える',raidWork:'働き手を狩る',rushRaid:'昼に攻め込む',raidBack:'狩りから引き上げ',hearthDef:'守り火で迎え撃つ',advance:'前へ出て並ぶ',summon:'召喚',flank:'回り込む',castleRush:'城のため蓄える',gather:'炉に集まって当たる',focus:'全員で1人に当たる',ambushWait:'家の横に伏せる',ambush:'取りついた敵の背中を突く',awakeUse:'民を起こしておく'};
+ if(G.set.watch&&G.cpu0){const PN={rush:'速攻',boom:'内政',harass:'嫌がらせ',turtle:'守り'},pn=c=>(PN[c.plan]||'決めない（その場の判断）')+(c.plan2?'＋'+PN[c.plan2]:'');const AN={race:'灯りの家を狙う',blocker:'道をふさぐ敵を倒す',weakSwitch:'弱った敵へ乗り換え',litDefend:'灯りの家を守る',readOpp:'守りを2人残す',preserve:'兵を逃がして温存',wait:'自陣で待ち構え',beastFront:'生き物を先頭に',guard:'盾を構える',raidWork:'働き手を狩る',rushRaid:'昼に攻め込む',raidBack:'狩りから引き上げ',hearthDef:'守り火で迎え撃つ',advance:'前へ出て並ぶ',summon:'召喚',flank:'回り込む',castleRush:'城のため蓄える',gather:'炉に集まって当たる',focus:'全員で1人に当たる',ambushWait:'家の横に伏せる',ambush:'取りついた敵の背中を突く',awakeUse:'民を起こしておく'};
   const pw=176,px=W-pw-4;[[G.cpu0,0,'手前'],[G.cpu,1,'奥']].forEach(([c,tm,lab],k)=>{const py=40+k*82;panel(g,px,py,pw,78,tm?'#6377bd':'#e9a83a');
    txt(g,lab+'　'+T.worlds[S.worlds[tm]].name,px+8,py+5,tm?'#a9b8ff':'#ffd27a',10);txt(g,'作戦 '+pn(c),px+8,py+19,'#fff6d8',12);
    const A=(c.acts||[]).slice(0,3);if(!A.length)txt(g,'まだ手を打っていない',px+8,py+39,'#8a8298',10);A.forEach((a,i)=>{const age=(S.tick-a.t)/TICK;txt(g,(i?'・':'▶')+(AN[a.id]||a.id),px+8,py+37+i*13,age<4?'#ffe08a':age<20?'#d8d0e8':'#8a8298',10)})})}
- for(const f of G.ui.fx)if(f.k=='note'){const a=G.t-f.t;if(a>2)continue;g.globalAlpha=clamp(2-a);txt(g,f.s,W/2,y0-62,f.c||'#fff6d8',12,1,'#17131c');g.globalAlpha=1}
- if(G.ui.hint>0&&!choosing&&!G.place&&!G.bmenu&&!G.armB&&!G.selB&&!G.sel.length&&!G.infoU){const a=clamp(G.ui.hint);g.globalAlpha=a;txt(g,G.sel.length?T.hint.sel:n?T.hint.none:T.hint.day,W/2,y0-16,'#fff6d8',10,1,'#17131c');g.globalAlpha=1}
+ for(const f of G.ui.fx)if(f.k=='note'){const a=G.t-f.t;if(a>2)continue;g.globalAlpha=clamp(2-a);txt(g,f.s,W/2,(P?TOP:y0)-62,f.c||'#fff6d8',12,1,'#17131c');g.globalAlpha=1}
+ if(G.ui.hint>0&&!choosing&&!G.place&&!G.bmenu&&!G.armB&&!G.selB&&!G.sel.length&&!G.infoU){const a=clamp(G.ui.hint);g.globalAlpha=a;txt(g,G.sel.length?T.hint.sel:n?T.hint.none:T.hint.day,W/2,(P?TOP:y0)-16,'#fff6d8',10,1,'#17131c');g.globalAlpha=1}
 }
 // ── 画面いっぱいの窓（はじめ・世界選び・中断・朝・結果） ──
 function dim(g,G,a=.6){g.globalAlpha=a;R(g,0,0,G.LW,G.LH,'#06040e');g.globalAlpha=1}

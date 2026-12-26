@@ -20,7 +20,8 @@ function resumeGame(G){const sv=G.saved;if(!sv)return;G.set={...G.set,...sv.set}
 function toggleFull(G){const el=document.documentElement;try{if(document.fullscreenElement){document.exitFullscreen()}else{const r=el.requestFullscreen&&el.requestFullscreen();if(r&&r.then)r.then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}}catch(e){}}
 // 画面の大きさ。640×360 前後のドットを整数倍で拡大する。横に長い画面は左右に広げる（最大780）
 // 縦持ちのときは絵ごと90度回して、横持ちと同じ画面にする
-function fit(){const cvs=G.cvs,dpr=window.devicePixelRatio||1,vw=innerWidth,vh=innerHeight;G.rot=vh>vw*1.08?1:0;const W=G.rot?vh:vw,H=G.rot?vw:vh,dw=W*dpr,dh=H*dpr;
+function fit(){const cvs=G.cvs,dpr=window.devicePixelRatio||1,vw=innerWidth,vh=innerHeight;G.port=vh>vw*1.08?1:0;G.rot=0;const W=vw,H=vh,dw=W*dpr,dh=H*dpr;
+ if(G.port){const s=Math.max(1,Math.floor(dw/480)),LW=Math.floor(dw/s),LH=Math.floor(dh/s);G.LW=LW;G.LH=LH;G.topH=Math.round(LH*.5);cvs.width=LW;cvs.height=LH;cvs.style.width=vw+'px';cvs.style.height=vh+'px';cvs.style.transform='translate(0px,0px)';G.g=cvs.getContext('2d');G.g.imageSmoothingEnabled=false;if(G.S)clampCam(G);return}
  const s=Math.max(1,Math.min(Math.floor(dh/360),Math.floor(dw/640)));let LH=Math.min(Math.floor(dh/s),400),LW=Math.min(Math.floor(dw/s),780);if(LW<480){LW=Math.floor(dw/s)}
  if(LH<300)LH=Math.max(LH,Math.floor(dh/s));G.LW=LW;G.LH=LH;cvs.width=LW;cvs.height=LH;let cw=LW*s/dpr,ch=LH*s/dpr;
  const k=Math.min(1,W/cw,H/ch);cw*=k;ch*=k;cvs.style.width=cw+'px';cvs.style.height=ch+'px';
