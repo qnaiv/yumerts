@@ -108,6 +108,7 @@ function press(G,b){if(G.set.watch&&G.mode!='title'&&!WATCH_OK.includes(b.id))re
  case'placeno':G.place=null;sfx('tap');break;
  case'arm':if(G.armB&&G.sel.length){order(G,{t:'arm',ids:G.sel.slice(),kind:b.k,b:G.armB});G.ui.fx.push({k:'note',s:KIND[b.k].name+'に持ち替える（武器庫で4秒）',t:G.t,c:'#ffe08a'});G.armB=0;G.sel=[]}break;
  case'armno':G.armB=0;sfx('tap');break;
+ case'awake':{const S=G.S,bare=G.sel.map(i=>S.get(i)).filter(q=>q&&!q.dead&&q.team==G.me&&q.kind=='bare'&&!q.beast);if(bare.length){const on=!bare.every(q=>q.awake);order(G,{t:'awake',ids:bare.map(q=>q.id),on});G.ui.fx.push({k:'note',s:on?bare.length+'人を夢でも起こしておく（家で眠らず雫は生まない）':bare.length+'人を夢は家で眠らせる',t:G.t,c:'#ffe08a'})}sfx('tap');break}
  case'selBoff':G.selB=0;break;
  case'infoUoff':G.infoU=0;break;
  case'selkind':{const S=G.S;G.sel=G.sel.filter(i=>{const q=S.get(i);return q&&q.kind==b.k});sfx('sel');break}

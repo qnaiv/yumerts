@@ -176,6 +176,8 @@ const TACTICS={
  weakSwitch:{g:'micro',name:'近くの弱った敵へ乗り換える',on:[0,0,1]},
  stickFocus:{g:'micro',name:'決めた狙いは倒すか離れるまで続ける',on:[0,0,1]},
  flank:     {g:'micro',name:'敵の横や背中に回り込む',on:[0,0,1]},
+ ambush:    {g:'micro',name:'家をおとりに伏せ、家に取りついた敵の背中を突く',on:[0,0,1]},
+ awakeUse:  {g:'macro',name:'敵の兵がずっと強い夜は、民を起こしておいて頭数にする',on:[0,0,1]},
 };
 
 // 指の動き（企画書「手触りの決まり」）

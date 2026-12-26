@@ -17,7 +17,7 @@ function bbox(im){let b=BBOX.get(im);if(b)return b;const d=im.getContext('2d').g
  b=x1<0?[0,0,im.width,im.height]:[x0,y0,x1-x0+1,y1-y0+1];BBOX.set(im,b);return b}
 function fitPic(g,p,x,y,w,h){if(!p)return;const[bx,by,bw,bh]=bbox(p.im),f=Math.min(w/bw,h/bh),s=f>=1?Math.min(4,Math.floor(f)):f>=.5?.5:1/3,dw=Math.round(bw*s),dh=Math.round(bh*s);g.imageSmoothingEnabled=false;g.drawImage(p.im,bx,by,bw,bh,Math.round(x+(w-dw)/2),Math.round(y+h-dh-Math.max(0,(h-dh)/4)),dw,dh)}
 function kindName(k,w){return k=='maw'?(T.beasts[w]||KIND.maw.name):KIND[k].name}
-function unitState(S,q){if(q.dsleep==2)return'家を壊されて目が覚めかけている（雫は生まない。朝に起きる）';if(q.dsleep)return'家で眠って雫を生んでいる';if(q.down)return'倒れている（朝に寝込み、次の夜に戻る）';if(q.sleep&&q.homeless)return'寝床がなく炉のそばで寝込み中。日暮れまでに家を建てないと死ぬ';if(q.sleep)return'夢で倒れて寝込み中。次の夢で起きる。家を壊されると寝床を失う';if(q.pray)return'祈っている';const o=q.q[0];
+function unitState(S,q){if(q.awake&&S.phase!='night'&&q.kind=='bare'&&!q.dead)return'夢でも起きている（家で眠らず雫は生まない）';if(q.dsleep==2)return'家を壊されて目が覚めかけている（雫は生まない。朝に起きる）';if(q.dsleep)return'家で眠って雫を生んでいる';if(q.down)return'倒れている（朝に寝込み、次の夜に戻る）';if(q.sleep&&q.homeless)return'寝床がなく炉のそばで寝込み中。日暮れまでに家を建てないと死ぬ';if(q.sleep)return'夢で倒れて寝込み中。次の夢で起きる。家を壊されると寝床を失う';if(q.pray)return'祈っている';const o=q.q[0];
  if(o&&o.k=='arm')return KIND[o.kind].name+'に持ち替えに向かう';if(o&&o.k=='atk'){const T2=S.get(o.id);return T2&&T2.isB?nm(T2.k)+'を攻めている':'敵を攻めている'}if(o&&o.k=='move')return'動いている';
  if(q.job)return GUIDE.jobs[q.job.t]+(q.kind!='bare'?'（武器を持つので半分の速さ）':'');if(q.guard)return'構えている';if(q.sq>=0)return T.squad(q.sq)+'で待っている';return S.phase=='day'?'手が空いている':'待っている'}
 function bldState(S,b,me){if(!b.done)return`建てかけ ${Math.round(b.prog/BUILD[b.k].sec*100)}%（手の空いた働き手が建てる）`;if(b.fire)return'燃えている（働き手が消しに行く）';

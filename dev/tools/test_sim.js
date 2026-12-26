@@ -98,4 +98,7 @@ for(const k of['normal','hard']){const S=new Sim({seed:5,worlds:['kumo','hari']}
  while(S.phase=='night')S.step();ok(b.rest&&b.dead&&!b.gone,'朝には姿を消して休む');S.startDay();run(S,5,[null,null]);ok(b.rest&&S.alive(0).every(q=>!q.beast),'昼は出てこない');
  run(S,DAY.sec,[null,null]);ok(S.phase=='night'&&!b.rest&&!b.dead&&b.hp==150&&S.beasts[0]==1,'次の夢で戻る（傷はそのまま '+b.hp+'）');
  S.down(b,-1,'test');ok(b.gone&&S.beasts[0]==0,'倒されたら消える')}
+
+{const S=new Sim({seed:3,worlds:['wa','wa']});while(S.phase=='day')S.step();}
+{const S=new Sim({seed:3,worlds:['wa','wa']});const b=S.u.filter(q=>q.team==0&&q.kind=='bare');S.push({t:'awake',team:0,ids:[b[0].id],on:1});S.step();while(S.phase=='day')S.step();const a=S.get(b[0].id);ok(!a.dsleep&&!a.dead,'起こしておいた民は夢でも家で眠らない');ok(b.slice(1).some(q=>q.dsleep),'ほかの民は家で眠る')}
 console.log(fails?`\n${fails}件が通らない`:'\nすべて通った');process.exit(fails?1:0);

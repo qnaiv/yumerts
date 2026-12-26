@@ -93,6 +93,7 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
  // 建てる（昼だけ）。選ぶと、置く場所の影が出る。地面を押すかずらすと影が動き、「建てる」ボタンだけで決まる
  if(!n&&S.phase=='day'){
   if(!G.place&&!G.bmenu&&!G.sel.length)btn(G,g,'build',54,y0-32,62,28,'建てる',{z:12});
+  {const bare=selU.filter(q=>q.team==me&&q.kind=='bare'&&!q.beast);if(bare.length&&!G.armB&&!G.place&&!G.bmenu&&S.phase=='day'&&!G.set.watch){const all=bare.every(q=>q.awake);btn(G,g,'awake',54,y0-32,96,28,all?'夢は家で眠る':'夢でも起こす',{on:all,z:10,sub:bare.length+'人'})}}
   if(G.bmenu&&!G.place){const L=BUILD_MENU.concat(S.perk(me).wall?['wall']:[]).concat(S.hearth(me)||S.b.some(b=>b.team==me&&b.k=='hearth'&&!b.dead)?[]:['hearth']);const bw2=Math.min(70,Math.floor((W-120)/(L.length+1))-4);panel(g,50,y0-44,(L.length+1)*(bw2+4)+8,42,'#8f7440');
    L.forEach((k,i)=>{const D=BUILD[k],ok=R0.mat>=D.mat&&(!D.drop||R0.drop>=D.drop);btn(G,g,'bk',56+i*(bw2+4),y0-40,bw2,34,nm(k),{k,dis:!ok,sub:T.res.mat+D.mat+(D.drop?' '+T.res.drop+D.drop:''),z:12})});btn(G,g,'bmenuoff',56+L.length*(bw2+4),y0-40,bw2,34,'やめる',{z:10})}
   if(G.place){const P=G.place,D=BUILD[P.k];panel(g,50,y0-44,300,42,'#8f7440');txt(g,nm(P.k)+'　'+T.res.mat+D.mat,60,y0-40,'#ffe08a',12);txt(g,P.u==null?'置く場所の地面を押す':P.why||'場所は地面を押すかずらして決め、「建てる」で決まる',60,y0-24,P.why?'#ff8a70':'#ece3cc',10);
@@ -124,7 +125,7 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
  if(!choosing)tutPanel(g,G);
  if(G.set.watch&&G.cpu0){const PN={rush:'速攻',boom:'内政',harass:'嫌がらせ',turtle:'守り'},pn=c=>(PN[c.plan]||'')+(c.plan2?'＋'+PN[c.plan2]:'');txt(g,`観戦中　手前 ${T.worlds[S.worlds[0]].name}・${pn(G.cpu0)}　奥 ${T.worlds[S.worlds[1]].name}・${pn(G.cpu)}`,W/2,y0-34,'#c9a8ff',10,1,'#17131c')}
   // それぞれのCPUがいま使っている手（新しい順に3つ、古いものは薄く）
-  {const AN={race:'灯りの家を狙う',blocker:'道をふさぐ敵を倒す',weakSwitch:'弱った敵へ乗り換え',litDefend:'灯りの家を守る',readOpp:'守りを2人残す',preserve:'兵を逃がして温存',wait:'自陣で待ち構え',beastFront:'生き物を先頭に',guard:'盾を構える',raidWork:'働き手を狩る',rushRaid:'昼に攻め込む',raidBack:'狩りから引き上げ',hearthDef:'守り火で迎え撃つ',advance:'前へ出て並ぶ',summon:'召喚',flank:'回り込む',castleRush:'城のため蓄える',gather:'炉に集まって当たる',focus:'全員で1人に当たる'};
+  {const AN={race:'灯りの家を狙う',blocker:'道をふさぐ敵を倒す',weakSwitch:'弱った敵へ乗り換え',litDefend:'灯りの家を守る',readOpp:'守りを2人残す',preserve:'兵を逃がして温存',wait:'自陣で待ち構え',beastFront:'生き物を先頭に',guard:'盾を構える',raidWork:'働き手を狩る',rushRaid:'昼に攻め込む',raidBack:'狩りから引き上げ',hearthDef:'守り火で迎え撃つ',advance:'前へ出て並ぶ',summon:'召喚',flank:'回り込む',castleRush:'城のため蓄える',gather:'炉に集まって当たる',focus:'全員で1人に当たる',ambushWait:'家の横に伏せる',ambush:'取りついた敵の背中を突く',awakeUse:'民を起こしておく'};
    const show=(c,x,al)=>{(c.acts||[]).slice(0,3).forEach((a,i)=>{const age=(S.tick-a.t)/TICK;if(age>20)return;txt(g,AN[a.id]||a.id,x,y0-48-i*12,age<4?'#ffe08a':'#b8a8d8',10,al,'#17131c')})};
    show(G.cpu0,W/2-8,2);show(G.cpu,W/2+8,0)}
  for(const f of G.ui.fx)if(f.k=='note'){const a=G.t-f.t;if(a>2)continue;g.globalAlpha=clamp(2-a);txt(g,f.s,W/2,y0-62,f.c||'#fff6d8',12,1,'#17131c');g.globalAlpha=1}

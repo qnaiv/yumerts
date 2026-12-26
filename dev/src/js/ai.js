@@ -92,6 +92,7 @@ class Cpu{
   if(!C.arm||!this.on('armDusk'))return;
   const has=k=>S.b.some(b=>b.team==t&&b.k==k&&!b.dead),count=k=>S.b.filter(b=>b.team==t&&b.k==k&&!b.dead).length;
   // 日暮れ：賢いCPUは今夜の道の入り口に隊を並べる
+  if(S.dusk&&this.on('awakeUse')&&this.awD!=S.day){this.awD=S.day;const bare=S.u.filter(q=>q.team==t&&!q.gone&&!q.dead&&q.kind=='bare'&&!q.beast),want=this.pw(1-t)>this.pw(t)*1.3&&this.pw(t)>0;const ch=bare.filter(q=>!!q.awake!=want);if(ch.length){if(want)this.did('awakeUse');S.push({t:'awake',team:t,ids:ch.map(q=>q.id),on:want});return}}
   if(S.dusk&&this.on('ready')){if(!this.lane)this.lane=this.pickLane();const sq=this.squads();const k=this.k++%Math.max(1,sq.length);if(sq[k]){const u=this.laneU(this.lane);let v=this.is('turtle')||this.is('boom')&&!S.rank[t]?(t?10.5:29.5):t?13.5:26.5;
    // 昼のうちに前へ：こちらの兵が相手より強ければ、並ぶ場所を敵陣へ3マス寄せる（朝もそこから始まる）
    if(this.on('advance')){const pw=tm=>S.alive(tm).filter(q=>!q.down&&q.kind!='bare').reduce((a,q)=>a+this.pow(q),0);const r=pw(t)/Math.max(1,pw(1-t));if(r>=.9){const ev=S.alive(1-t).filter(q=>!q.down&&q.kind!='bare').map(q=>q.v),front=ev.length?(t?Math.min(...ev):Math.max(...ev)):(t?40:0);let dv=Math.min(5,(r-.9)*8+1);this.did('advance');v=t?Math.min(v+dv,front-3):Math.max(v-dv,front+3)}}
@@ -187,6 +188,19 @@ class Cpu{
   if(this.on('preserve')){if(this.pvDay!=S.day){this.pvDay=S.day;this.pv=this.r()<(this.is('turtle')||this.is('harass')?.7:.4)}
    if(this.pv&&this.pw(t)<this.pw(1-t)*.6){const ea=S.alive(1-t).filter(q=>!q.down&&(q.kind!='bare'||q.beast));if(ea.length){const ec=[ea.reduce((a,q)=>a+q.u,0)/ea.length,ea.reduce((a,q)=>a+q.v,0)/ea.length],vv=t?4:36,spots=[[4,vv],[20,vv],[36,vv]].map(p=>S.M.near(p[0],p[1])).sort((a,b)=>dist(b[0],b[1],ec[0],ec[1])-dist(a[0],a[1],ec[0],ec[1]));const sp=this.pvSpot&&this.pvD==S.day?this.pvSpot:(this.pvD=S.day,this.pvSpot=spots[0]);
     const go=L.filter(q=>dist(q.u,q.v,sp[0],sp[1])>3&&!(q.q[0]&&q.q[0].k=='move'&&dist(q.q[0].u,q.q[0].v,sp[0],sp[1])<2));this.did('preserve');if(go.length)S.push({t:'move',team:t,ids:go.map(q=>q.id),u:sp[0],v:sp[1],loose:1});return true}}}
+  // おとりと待ち伏せ：敵の兵がこちら側へ来ていて、こちらがはっきり強くはないとき、狙われそうな家の横に兵を伏せる。
+  //  敵が家に取りついたら、その背中から当たる（背中は2倍の傷）。敵がこちらの兵に向かってきたら、ふつうに戦う
+  if(this.on('ambush')){const h0=S.hearth(t),eh0=S.hearth(1-t)||S.M.spawn[1-t];const ea=S.alive(1-t).filter(q=>!q.down&&(q.kind!='bare'||q.beast)),come=h0?ea.filter(q=>dist(q.u,q.v,h0.u,h0.v)<dist(q.u,q.v,eh0.u,eh0.v)):[];
+   const contact=L.some(q=>S.nearEnemy(q,2.5));
+   if(h0&&come.length>=2&&!contact&&this.pw(t)<this.pw(1-t)){L=L.concat(S.alive(t).filter(q=>q.awake&&q.kind=='bare'&&!q.down&&!q.dsleep));const ec=[come.reduce((a,q)=>a+q.u,0)/come.length,come.reduce((a,q)=>a+q.v,0)/come.length];
+    const hs=S.b.filter(b=>b.team==t&&!b.dead&&(b.k=='house'||b.k=='hearth'));
+    const hit=come.filter(e=>hs.some(b=>dist(e.u,e.v,b.u,b.v)<b.r+1.4));
+    if(hit.length){const cu=L.reduce((a,q)=>a+q.u,0)/L.length,cv=L.reduce((a,q)=>a+q.v,0)/L.length,tg=hit.sort((a,b)=>dist(a.u,a.v,cu,cv)-dist(b.u,b.v,cu,cv))[0];this.did('ambush');const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length)S.push({t:'atk',team:t,ids,target:tg.id});return true}
+    const bait=hs.filter(b=>b.k=='house').sort((a,b)=>dist(a.u,a.v,ec[0],ec[1])-dist(b.u,b.v,ec[0],ec[1]))[0];
+    if(bait){if(!this.amb||this.ambD!=S.day||this.amb.b!=bait.id){const dx=bait.u-ec[0],dy=bait.v-ec[1],l=Math.hypot(dx,dy)||1,px=-dy/l,py=dx/l;
+      const c1=S.M.near(bait.u+px*5+dx/l*1.5,bait.v+py*5+dy/l*1.5),c2=S.M.near(bait.u-px*5+dx/l*1.5,bait.v-py*5+dy/l*1.5);
+      const sp=dist(c1[0],c1[1],ec[0],ec[1])>dist(c2[0],c2[1],ec[0],ec[1])?c1:c2;this.amb={b:bait.id,p:sp};this.ambD=S.day}
+     const sp=this.amb.p;this.did('ambushWait');const go=L.filter(q=>dist(q.u,q.v,sp[0],sp[1])>2.5&&!(q.q[0]&&q.q[0].k=='move'&&dist(q.q[0].u,q.q[0].v,sp[0],sp[1])<2));if(go.length)S.push({t:'move',team:t,ids:go.map(q=>q.id),u:sp[0],v:sp[1],loose:1});return true}}}
   // 守り・内政の作戦：はっきり強いか、敵の里が手薄でなければ、自陣で迎え撃つ
   if(this.is('turtle')||this.is('boom')){const eh0=S.hearth(1-t),h0=S.hearth(t);const empty=eh0&&S.alive(1-t).filter(q=>!q.down&&(q.kind!='bare'||q.beast)&&dist(q.u,q.v,eh0.u,eh0.v)<12).length<2;
    if(h0&&!empty&&this.pw(t)<this.pw(1-t)*(this.is('boom')?1.3:1.5)){this.did('wait');if(this.defend())return true;const far=L.filter(q=>dist(q.u,q.v,h0.u,h0.v)>5&&!(q.q[0]&&q.q[0].k=='move')&&!S.nearEnemy(q,2.5));if(far.length)S.push({t:'move',team:t,ids:far.map(q=>q.id),u:h0.u,v:h0.v+(t?3:-3)});return true}}

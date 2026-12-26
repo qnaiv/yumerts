@@ -122,7 +122,9 @@ class Sim{
   if(c.t=='skill'&&c.k=='summon')this.summon(c.team,L);
   // 隊を組む・ほどく。隊は4つまで、1隊は5人まで（企画書「民は最大4隊×5人」）
   if(c.t=='group'){const sq=this.squads[c.team];let k=sq.findIndex(a=>!a.length);if(k<0){if(sq.length>=SQUAD_MAX.count)return;k=sq.length;sq.push([])}const take=L.filter(q=>!q.beast).slice(0,SQUAD_MAX.size).concat(L.filter(q=>q.beast));for(const q of take)this.unsq(q);for(const q of take){q.sq=k;sq[k].push(q.id);free(q)}this.ev.push({k:'group',team:c.team,sq:k,ids:take.map(q=>q.id)})}
-  if(c.t=='ungroup'){for(const q of L){this.unsq(q);q.hold=0}this.ev.push({k:'ungroup',team:c.team})}}
+  if(c.t=='ungroup'){for(const q of L){this.unsq(q);q.hold=0}this.ev.push({k:'ungroup',team:c.team})}
+  // 起こしておく：素手の民を、夢でも家で眠らせずに起こしておく（雫は生まない）。言い直すまで続く
+  if(c.t=='awake'){let n=0;for(const q of L)if(q.kind=='bare'&&!q.beast){q.awake=c.on?1:0;n++}if(n)this.ev.push({k:'awake',team:c.team,on:!!c.on,n})}}
  unsq(q){if(q.sq<0)return;const a=this.squads[q.team][q.sq];if(a){const i=a.indexOf(q.id);if(i>=0)a.splice(i,1)}q.sq=-1}
  pick(t,id){this.picked[t]=id;this.cards[t].push(id);this.ev.push({k:'card',team:t,id})}
 
@@ -294,7 +296,7 @@ class Sim{
   // 夢に入る前の場所を控える。朝はここへ戻る（両国同じ）
   for(const q of this.u)if(!q.gone&&!q.dead&&!q.beast){q.preU=q.u;q.preV=q.v;q.preF=[q.fu,q.fv]}
   // 眠り手：武器のない民は家へ帰って眠る（家の中にいるので戦えず、狙われない）。家がなければ起きたまま
-  this.dreamers=[0,0];for(const q of this.u){if(q.gone||q.dead||q.beast||q.kind!='bare')continue;const h=this.get(q.home);if(!h||h.dead||!h.done)continue;this.unsq(q);q.dsleep=1;q.dead=(this.tick||1);q.q=[];q.guard=0;q.u=q.pu=h.u;q.v=q.pv=h.v;this.dreamers[q.team]++}
+  this.dreamers=[0,0];for(const q of this.u){if(q.gone||q.dead||q.beast||q.kind!='bare'||q.awake)continue;const h=this.get(q.home);if(!h||h.dead||!h.done)continue;this.unsq(q);q.dsleep=1;q.dead=(this.tick||1);q.q=[];q.guard=0;q.u=q.pu=h.u;q.v=q.pv=h.v;this.dreamers[q.team]++}
   // 夜の入り：持っていない札から3枚配る
   this.offer=[0,1].map(t=>{const pool=CARD_IDS.filter(c=>!this.cards[t].includes(c));for(let i=pool.length-1;i>0;i--){const j=Math.floor(this.rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}return pool.slice(0,3)});
   this.picked=[null,null];
