@@ -93,7 +93,9 @@ class Sim{
   return out}
 
  // ── 命令 ──
- apply(c){if(c.t=='reroll'){const t=c.team;if(this.phase!='night'||this.picked[t]||!this.b.some(b=>b.team==t&&b.k=='shrine'&&b.done&&!b.dead)||this.res[t].drop<DROPS.reroll)return;this.res[t].drop-=DROPS.reroll;
+ apply(c){// 鍛える：鍛錬場で材を払い、20秒で鍛えが1段上がる（2段まで）。昼だけ
+  if(c.t=='train'){const t=c.team,why=this.canTrain(t);if(why){this.ev.push({k:'nobuild',team:t,why});return}this.res[t].mat-=TRAIN.mat[this.lvl[t]];this.trainT[t]=TRAIN.sec;this.ev.push({k:'train',team:t});return}
+if(c.t=='reroll'){const t=c.team;if(this.phase!='night'||this.picked[t]||!this.b.some(b=>b.team==t&&b.k=='shrine'&&b.done&&!b.dead)||this.res[t].drop<DROPS.reroll)return;this.res[t].drop-=DROPS.reroll;
    const pool=CARD_IDS.filter(x=>!this.cards[t].includes(x)&&!this.offer[t].includes(x));for(let i=pool.length-1;i>0;i--){const j=Math.floor(this.rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}if(pool.length>=3)this.offer[t]=pool.slice(0,3);this.ev.push({k:'reroll',team:t});return}
   if(c.t=='card'){if(this.phase!='night'||this.picked[c.team]||!this.offer[c.team].includes(c.id))return;this.log.push(c);this.pick(c.team,c.id);return}
   if(c.t=='castle'){const why=this.canCastle(c.team);if(why){this.ev.push({k:'nobuild',team:c.team,why});return}const R=this.res[c.team];R.food-=CASTLE.food;R.mat-=CASTLE.mat;this.upT[c.team]=CASTLE.sec;this.ev.push({k:'castleup',team:c.team});return}
@@ -123,8 +125,6 @@ class Sim{
   if(c.t=='skill'&&c.k=='summon')this.summon(c.team,L);
   // 隊を組む・ほどく。隊は4つまで、1隊は5人まで（企画書「民は最大4隊×5人」）
   if(c.t=='group'){const sq=this.squads[c.team];let k=sq.findIndex(a=>!a.length);if(k<0){if(sq.length>=SQUAD_MAX.count)return;k=sq.length;sq.push([])}const take=L.filter(q=>!q.beast).slice(0,SQUAD_MAX.size).concat(L.filter(q=>q.beast));for(const q of take)this.unsq(q);for(const q of take){q.sq=k;sq[k].push(q.id);free(q)}this.ev.push({k:'group',team:c.team,sq:k,ids:take.map(q=>q.id)})}
-  // 鍛える：鍛錬場で材を払い、20秒で鍛えが1段上がる（2段まで）。昼だけ
-  if(c.t=='train'){const t=c.team,why=this.canTrain(t);if(why){this.ev.push({k:'nobuild',team:t,why});return}this.res[t].mat-=TRAIN.mat[this.lvl[t]];this.trainT[t]=TRAIN.sec;this.ev.push({k:'train',team:t});return}
   if(c.t=='ungroup'){for(const q of L){this.unsq(q);q.hold=0}this.ev.push({k:'ungroup',team:c.team})}
   // 起こしておく：素手の民を、夢でも家で眠らせずに起こしておく（雫は生まない）。言い直すまで続く
   if(c.t=='awake'){let n=0;for(const q of L)if(q.kind=='bare'&&!q.beast){q.awake=c.on?1:0;n++}if(n)this.ev.push({k:'awake',team:c.team,on:!!c.on,n})}}

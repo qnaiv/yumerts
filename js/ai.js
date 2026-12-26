@@ -46,6 +46,10 @@ class Cpu{
 
  // 建物を置く場所を炉のまわりから探す（敵の側へは置かない）
  // 敵の炉の側に寄せて置く（見張り櫓など）
+ // 道をしぼる：自陣の3本道それぞれ、炉から敵の側へ7〜9マスの所に、真ん中が門で両脇が堀の横一列を作る。置けるマスだけ
+ chokeNext(){const S=this.S,t=this.team,h=S.hearth(t);if(!h)return null;const e=S.hearth(1-t)||S.M.spawn[1-t],sg=Math.sign(e.v-h.v)||1;
+  if(!this.chk){this.chk=[];for(const l of ['left','center','right']){const lu=Math.round(this.laneU(l));for(const dv of [8,7,9]){const v=Math.round(h.v+sg*dv);const row=[];for(let k=-2;k<=2;k++){const u=lu+k,kk=k==0?'gate':'moat';if(!S.canPlace(t,kk,u,v))row.push({k:kk,u,v})}if(row.some(c=>c.k=='gate')&&row.length>=3){this.chk.push(...row);break}}}}
+  while(this.chk.length){const c=this.chk[0];if(S.b.some(b=>!b.dead&&b.bu==c.u&&b.bv==c.v)){this.chk.shift();continue}if(S.canPlace(t,c.k,c.u,c.v)){this.chk.shift();continue}return c}return null}
  spotToward(k){const S=this.S,t=this.team,h=S.hearth(t)||S.M.spawn[t],e=S.hearth(1-t)||S.M.spawn[1-t],D=BUILD[k];let best=null,bd=1e9;
   for(let r=3;r<8;r++)for(let a=0;a<16;a++){const an=a/16*TAU,u=Math.round(h.u+Math.cos(an)*r-D.w/2),v=Math.round(h.v+Math.sin(an)*r-D.h/2);if(S.canPlace(t,k,u,v))continue;const d=dist(u,v,e.u,e.v)+r*.5;if(d<bd){bd=d;best=[u,v]}}return best}
  spot(k){const S=this.S,t=this.team,h=S.hearth(t)||S.M.spawn[t],D=BUILD[k],N=S.M.N,hv=t?N-h.v:h.v;
@@ -74,7 +78,7 @@ class Cpu{
  cen(ids){const S=this.S;return[ids.reduce((a,i)=>a+S.get(i).u,0)/ids.length,ids.reduce((a,i)=>a+S.get(i).v,0)/ids.length]}
  // 今夜の決まりに合う道（鏡の川は川の上、高さ逆さまは崖を避ける）。空いている道を好む
  pickLane(){const S=this.S,M=S.M,t=this.team,r=S.opt.rules.length?S.opt.rules[(S.day-1)%S.opt.rules.length]:'';
-  const foe=S.alive(1-t).filter(q=>q.kind!='bare');const cnt={left:0,center:0,right:0};for(const q of foe)cnt[M.lane(q.u)]++;
+  const foe=S.alive(1-t).filter(q=>q.kind!='bare');const cnt={left:0,center:0,right:0};for(const q of foe)cnt[M.lane(q.u)]++;if(this.on('towerAvoid'))for(const b of S.b)if(b.team!=t&&!b.dead&&b.k=='tower')cnt[M.lane(b.u)]+=2;
   const opts=['left','center','right'].filter(l=>!(r=='invert'&&l=='left')&&!(l=='right'&&S.M.res.filter(x=>!x.gone&&x.u>28&&x.v>15&&x.v<24).length>30&&M.flavor.gap<0));
   if(r=='mirror'&&this.on('ruleAdapt'))return'center';const rot=(S.opt.seed+S.day*7+t*3)%3,ord=l=>(['left','center','right'].indexOf(l)+rot)%3;return opts.sort((a,b)=>cnt[a]-cnt[b]||ord(a)-ord(b))[0]||'center'}
  laneU(l){return l=='left'?6:l=='right'?(this.S.M.flavor.gap>0?this.S.M.flavor.gap+.5:33):20}
@@ -123,6 +127,7 @@ class Cpu{
   if(!has('armory')&&R.mat>=BUILD.armory.mat&&(count('house')>=2||S.alive(1-t).some(q=>q.kind!='bare'&&!q.beast))){const p=this.spot('armory');if(p){S.push({t:'build',team:t,k:'armory',u:p[0],v:p[1]});return}}
   // 防衛施設：守り・内政の作戦か負けが込んだら見張り櫓を敵側に。内政は鍛錬場で鍛えてから一気に持ち替える
   if(this.on('tower')&&!this.saveC&&has('armory')&&R.mat>=BUILD.tower.mat&&!S.b.some(b=>b.team==t&&b.k=='tower'&&!b.dead&&!b.done)&&count('tower')<((this.is('turtle')||this.losses)?2:this.is('boom')?1:0)&&S.limit(t)>S.people(t).length-1){const p=this.spotToward('tower');if(p){this.did('tower');S.push({t:'build',team:t,k:'tower',u:p[0],v:p[1]});return}}
+  if(this.on('choke')&&!this.saveC&&has('armory')&&(this.is('turtle')||this.losses)&&S.day>=2){const p=this.chokeNext();if(p&&R.mat>=BUILD[p.k].mat){this.did('choke');S.push({t:'build',team:t,k:p.k,u:p.u,v:p.v});return}}
   if(this.on('dojo')&&!this.saveC&&has('armory')&&!has('dojo')&&R.mat>=BUILD.dojo.mat&&(this.is('boom')||this.is('turtle')||S.day>=3)){const p=this.spot('dojo');if(p){this.did('dojo');S.push({t:'build',team:t,k:'dojo',u:p[0],v:p[1]});return}}
   if(count('field')<(C.smart?4:3)&&R.mat>=40+(this.saveC?CASTLE.mat:0)&&(R.food<80||pop>=S.cap(t)-2)){const p=this.spot('field');if(p){S.push({t:'build',team:t,k:'field',u:p[0],v:p[1]});return}}
   if(C.summon&&!this.saveC&&!has('shrine')&&R.mat>=BUILD.shrine.mat+20&&R.drop>=BUILD.shrine.drop){const p=this.spot('shrine');if(p){S.push({t:'build',team:t,k:'shrine',u:p[0],v:p[1]});return}}
@@ -199,6 +204,10 @@ class Cpu{
     const go=L.filter(q=>dist(q.u,q.v,sp[0],sp[1])>3&&!(q.q[0]&&q.q[0].k=='move'&&dist(q.q[0].u,q.q[0].v,sp[0],sp[1])<2));this.did('preserve');if(go.length)S.push({t:'move',team:t,ids:go.map(q=>q.id),u:sp[0],v:sp[1],loose:1});return true}}}
   // おとりと待ち伏せ：敵の兵がこちら側へ来ていて、こちらがはっきり強くはないとき、狙われそうな家の横に兵を伏せる。
   //  敵が家に取りついたら、その背中から当たる（背中は2倍の傷）。敵がこちらの兵に向かってきたら、ふつうに戦う
+  // 櫓の下で戦う：敵の兵がこちらへ来ていて分が悪いとき、敵に一番近い自分の櫓のそば（自陣側）に下がり、櫓に射させる
+  if(this.on('towerFight')){const tw=S.b.filter(b=>b.team==t&&!b.dead&&b.done&&b.k=='tower'),h0=S.hearth(t);if(tw.length&&h0){const eh0=S.hearth(1-t)||S.M.spawn[1-t],ea=S.alive(1-t).filter(q=>!q.down&&(q.kind!='bare'||q.beast)),come=ea.filter(q=>dist(q.u,q.v,h0.u,h0.v)<dist(q.u,q.v,eh0.u,eh0.v));
+   if(come.length>=2&&this.pw(t)<this.pw(1-t)*1.2&&!L.some(q=>S.nearEnemy(q,2))){const ec=[come.reduce((a,q)=>a+q.u,0)/come.length,come.reduce((a,q)=>a+q.v,0)/come.length],w=tw.sort((a,b)=>dist(a.u,a.v,ec[0],ec[1])-dist(b.u,b.v,ec[0],ec[1]))[0];
+    if(dist(w.u,w.v,ec[0],ec[1])<TOWER.r+8){const dx=h0.u-w.u,dy=h0.v-w.v,l=Math.hypot(dx,dy)||1,sp=S.M.near(w.u+dx/l*2,w.v+dy/l*2);this.did('towerFight');const go=L.filter(q=>dist(q.u,q.v,sp[0],sp[1])>2.5&&!(q.q[0]&&q.q[0].k=='move'&&dist(q.q[0].u,q.q[0].v,sp[0],sp[1])<2));if(go.length)S.push({t:'move',team:t,ids:go.map(q=>q.id),u:sp[0],v:sp[1],loose:1});return true}}}}
   if(this.on('ambush')){const h0=S.hearth(t),eh0=S.hearth(1-t)||S.M.spawn[1-t];const ea=S.alive(1-t).filter(q=>!q.down&&(q.kind!='bare'||q.beast)),come=h0?ea.filter(q=>dist(q.u,q.v,h0.u,h0.v)<dist(q.u,q.v,eh0.u,eh0.v)):[];
    const contact=L.some(q=>S.nearEnemy(q,2.5));
    if(h0&&come.length>=2&&!contact&&this.pw(t)<this.pw(1-t)){L=L.concat(S.alive(t).filter(q=>q.awake&&q.kind=='bare'&&!q.down&&!q.dsleep));const ec=[come.reduce((a,q)=>a+q.u,0)/come.length,come.reduce((a,q)=>a+q.v,0)/come.length];
@@ -228,7 +237,10 @@ class Cpu{
   if(ob&&near.length&&this.on('weakSwitch')){const w=near.sort((a,c)=>a.hp-c.hp)[0];if(w.id!=ob.id&&w.hp<ob.hp*.6){ob=w;this.did('weakSwitch')}}
   if(ob||near.length){const tg=ob||near.sort((a,c)=>a.hp-c.hp)[0];this.rb=tg.id;this.did('blocker');const ids=L.filter(q=>!(q.q[0]&&q.q[0].k=='atk'&&q.q[0].id==tg.id)).map(q=>q.id);if(ids.length)S.push({t:'atk',team:t,ids,target:tg.id});return true}this.rb=0;
   const occ=new Set(S.u.filter(q=>q.team!=t&&q.dsleep).map(q=>q.home));let tg=this.rt&&S.b.find(b=>b.id==this.rt&&!b.dead&&b.team!=t);if(tg&&!occ.has(tg.id)&&S.b.some(b=>b.team!=t&&!b.dead&&occ.has(b.id)))tg=null;let bd=1e9;const ea=this.is('harass')?S.alive(1-t).filter(q=>!q.down&&(q.kind!='bare'||q.beast)):[],ec=ea.length?[ea.reduce((a,q)=>a+q.u,0)/ea.length,ea.reduce((a,q)=>a+q.v,0)/ea.length]:null;
-  if(!tg)for(const b of S.b){if(b.team==t||b.dead||b.k!='house')continue;const d=dist(cu,cv,b.u,b.v)-(occ.has(b.id)?10:0)-(ec?dist(ec[0],ec[1],b.u,b.v)*1.5:0);if(d<bd){bd=d;tg=b}}
+  const etw=this.on('towerAvoid')?S.b.filter(b=>b.team!=t&&!b.dead&&b.done&&b.k=='tower'):[],strong=this.pw(t)>=this.pw(1-t)*1.5;
+  if(!tg)for(const b of S.b){if(b.team==t||b.dead||b.k!='house')continue;const cov=etw.some(w=>dist(w.u,w.v,b.u,b.v)<TOWER.r+1);const d=dist(cu,cv,b.u,b.v)-(occ.has(b.id)?10:0)-(ec?dist(ec[0],ec[1],b.u,b.v)*1.5:0)+(cov&&!strong?14:0);if(d<bd){bd=d;tg=b}}
+  // 櫓を先に倒す：はっきり強いときは、狙う家を守っている櫓から壊す
+  if(tg&&strong&&etw.length&&this.on('towerFirst')){const w=etw.find(w=>dist(w.u,w.v,tg.u,tg.v)<TOWER.r+1);if(w){tg=w;this.did('towerFirst')}}
   if(!tg)tg=S.hearth(1-t);if(!tg)return false;this.rt=tg.id;this.did('race');
   // 召喚した生き物を先頭に：生き物が狙いから5マスより遠ければ、ほかの兵は生き物の2マス後ろについて行く
   const bst=this.on('beastFront')?L.filter(q=>q.beast).sort((a,b)=>dist(a.u,a.v,tg.u,tg.v)-dist(b.u,b.v,tg.u,tg.v))[0]:null;
@@ -245,6 +257,7 @@ class Cpu{
   // 攻め手のかたまり（狙った敵から6マス以内）と、その強さ
   const grp=th.filter(x=>dist(x.u,x.v,e.u,e.v)<6),ep=sum(grp);
   // 守り火の中で迎え撃つ：攻め手のほうが強く、まだ守り火の外にいて、寝込みの民の家を攻めていなければ、兵を炉のそばに集めて待つ
+  {const tw=this.on('towerFight')?S.b.filter(b=>b.team==t&&!b.dead&&b.done&&b.k=='tower'&&dist(b.u,b.v,e.u,e.v)<TOWER.r+6):[];if(tw.length){const de=mine.filter(q=>q.kind!='bare'||q.beast),dp=sum(de);if(ep>dp*1.1&&!de.some(q=>S.nearEnemy(q,2))){const w=tw[0],h0=S.hearth(t)||w,dx=h0.u-w.u,dy=h0.v-w.v,l=Math.hypot(dx,dy)||1,sp=S.M.near(w.u+dx/l*2,w.v+dy/l*2);const ids=de.filter(q=>dist(q.u,q.v,sp[0],sp[1])>2.5&&!(q.q[0]&&q.q[0].k=='move')).map(q=>q.id);if(ids.length){this.did('towerFight');S.push({t:'move',team:t,ids,u:sp[0],v:sp[1]});return true}}}}
   {const h=S.hearth(t);if(this.on('hearthDef')&&h){const de=mine.filter(q=>q.kind!='bare'||q.beast),dp=sum(de),sleepH=S.b.some(b=>b.team==t&&!b.dead&&b.k=='house'&&S.u.some(q=>q.home==b.id&&q.sleep)&&dist(b.u,b.v,e.u,e.v)<4);
    if(ep>dp*1.2&&!sleepH&&dist(e.u,e.v,h.u,h.v)>HEARTH_FIRE.r+1&&dist(e.u,e.v,h.u,h.v)<14){const ids=de.filter(q=>dist(q.u,q.v,h.u,h.v)>3&&!S.nearEnemy(q,2.5)&&!(q.q[0]&&q.q[0].k=='move')).map(q=>q.id);if(ids.length){this.did('hearthDef');S.push({t:'move',team:t,ids,u:h.u,v:h.v+(t?2:-2)});return true}if(de.every(q=>dist(q.u,q.v,h.u,h.v)<=4))return true}}}
   // 狙う相手：かたまりの中で一番弱っている敵（倒しきって数を減らす）

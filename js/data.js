@@ -185,6 +185,10 @@ const TACTICS={
  flank:     {g:'micro',name:'敵の横や背中に回り込む',on:[0,0,1]},
  tower:     {g:'macro',name:'見張り櫓を敵の側に建てる（守り・内政・負けが込んだとき）',on:[0,1,1]},
  dojo:      {g:'macro',name:'鍛錬場で民を鍛えてから持ち替える',on:[0,0,1]},
+ choke:     {g:'macro',name:'自陣の道を門と堀でしぼる（守りの作戦か負けが込んだとき）',on:[0,0,1]},
+ towerAvoid:{g:'macro',name:'敵の櫓が守る道と家を避けて攻める',on:[0,1,1]},
+ towerFirst:{g:'micro',name:'はっきり強いときは、家を守る櫓から壊す',on:[0,0,1]},
+ towerFight:{g:'micro',name:'分が悪いときは自分の櫓の下に下がって戦う',on:[0,1,1]},
  ambush:    {g:'micro',name:'家をおとりに伏せ、家に取りついた敵の背中を突く',on:[0,0,1]},
  awakeUse:  {g:'macro',name:'敵の兵がずっと強い夜は、民を起こしておいて頭数にする',on:[0,0,1]},
 };
