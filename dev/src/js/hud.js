@@ -122,7 +122,7 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
   txt(g,tr?'今夜の'+T.night+'：'+RULES[tr].name:'今夜の決まりなし',x+12,y+10,'#ffe08a',12);if(tr)txt(g,RULES[tr].desc,x+12,y+28,'#ece3cc',10);
   L.forEach((c,i)=>{const C2=CARDS[c],rw=C2.rows;card(g,x+12,y+48+i*30,c,1);txt(g,C2.name+'　'+rw[0][1],x+34,y+47+i*30,'#ffe08a',10);txt(g,rw[2].slice(1).join(' '),x+34,y+60+i*30,'#ece3cc',10)})}
  if(!choosing)tutPanel(g,G);
- if(G.set.watch&&G.cpu0){const SN={summon:'召喚',bow:'弓',spear:'槍',guard:'守り'};txt(g,`観戦中　手前 ${T.worlds[S.worlds[0]].name}・${SN[G.cpu0.style]||''}　奥 ${T.worlds[S.worlds[1]].name}・${SN[G.cpu.style]||''}`,W/2,y0-34,'#c9a8ff',10,1,'#17131c')}
+ if(G.set.watch&&G.cpu0){const PN={rush:'速攻',boom:'内政',harass:'嫌がらせ',turtle:'守り'},pn=c=>PN[c.plan]||'';txt(g,`観戦中　手前 ${T.worlds[S.worlds[0]].name}・${pn(G.cpu0)}　奥 ${T.worlds[S.worlds[1]].name}・${pn(G.cpu)}`,W/2,y0-34,'#c9a8ff',10,1,'#17131c')}
  for(const f of G.ui.fx)if(f.k=='note'){const a=G.t-f.t;if(a>2)continue;g.globalAlpha=clamp(2-a);txt(g,f.s,W/2,y0-62,f.c||'#fff6d8',12,1,'#17131c');g.globalAlpha=1}
  if(G.ui.hint>0&&!choosing&&!G.place&&!G.bmenu&&!G.armB&&!G.selB&&!G.sel.length&&!G.infoU){const a=clamp(G.ui.hint);g.globalAlpha=a;txt(g,G.sel.length?T.hint.sel:n?T.hint.none:T.hint.day,W/2,y0-16,'#fff6d8',10,1,'#17131c');g.globalAlpha=1}
 }
