@@ -155,9 +155,9 @@ class Cpu{
  // 召喚：巫がそろった隊があれば呼ぶ（社を建てて召喚する手）
  summonStep(){const S=this.S,t=this.team;if(!this.C.summon||!this.on('summon'))return false;for(const ids of this.squads()){const L=ids.map(i=>S.get(i));if(!S.canSummon(t,L)){S.push({t:'skill',k:'summon',team:t,ids});return true}}return false}
  race(){const S=this.S,t=this.team;if(this.summonStep())return true;let L=S.alive(t).filter(q=>(q.kind!='bare'&&q.kind!='miko')||q.beast);if(!L.length)return this.defend();
-  // 相手の兵の多くがこちらの炉に近い側にいれば、兵2人を炉の守りに残す（いなくなれば戻す）
+  // 相手の兵の多くがこちらの炉に近い側に来たら、自陣側にいる兵2人をその夢の終わりまで炉の守りに残す（行ったり来たりさせない）
   if(this.on('readOpp')&&L.length>=5){const h=S.hearth(t),eh=S.hearth(1-t)||S.M.spawn[1-t];if(h){const ea=S.alive(1-t).filter(q=>!q.down&&(q.kind!='bare'||q.beast)),come=ea.filter(q=>dist(q.u,q.v,h.u,h.v)<dist(q.u,q.v,eh.u,eh.v)).length;
-   if(come>=3){if(!(this.keep||[]).every(i=>{const q=S.get(i);return q&&!q.dead&&!q.down}))this.keep=L.filter(q=>!q.beast).sort((a,b)=>dist(a.u,a.v,h.u,h.v)-dist(b.u,b.v,h.u,h.v)).slice(0,2).map(q=>q.id);const keep=L.filter(q=>this.keep.includes(q.id));L=L.filter(q=>!keep.includes(q));const far=keep.filter(q=>dist(q.u,q.v,h.u,h.v)>4&&!(q.q[0]&&q.q[0].k=='move'));if(far.length&&!far.some(q=>S.nearEnemy(q,3))){S.push({t:'move',team:t,ids:far.map(q=>q.id),u:h.u,v:h.v+(t?2.5:-2.5)});return true}}else this.keep=[]}}
+   if(this.keepD!=S.day)this.keep=[];if(come>=3||this.keep.length){this.keepD=S.day;if(!this.keep.length||!this.keep.every(i=>{const q=S.get(i);return q&&!q.dead&&!q.down}))this.keep=L.filter(q=>!q.beast&&dist(q.u,q.v,h.u,h.v)<=dist(q.u,q.v,eh.u,eh.v)).sort((a,b)=>dist(a.u,a.v,h.u,h.v)-dist(b.u,b.v,h.u,h.v)).slice(0,2).map(q=>q.id);const keep=L.filter(q=>this.keep.includes(q.id));L=L.filter(q=>!keep.includes(q));const far=keep.filter(q=>dist(q.u,q.v,h.u,h.v)>4&&!(q.q[0]&&q.q[0].k=='move'));if(far.length&&!far.some(q=>S.nearEnemy(q,3))){S.push({t:'move',team:t,ids:far.map(q=>q.id),u:h.u,v:h.v+(t?2.5:-2.5)});return true}}}}
   const cu=L.reduce((a,q)=>a+q.u,0)/L.length,cv=L.reduce((a,q)=>a+q.v,0)/L.length;
   // 朝は夢に入る前の場所へ戻るので、夢の終わりまで攻め続ける
   // 自分の灯りの家に敵が取りつき、その家が兵のかたまりから8マス以内なら守る
