@@ -16,7 +16,7 @@ function resumeGame(G){const sv=G.saved;if(!sv)return;G.set={...G.set,...sv.set}
  G.replay=0;G.log=L.slice(0,i);S.ev=[];S.fx=[];useTerrain(S.M);G.ui.fx=[];G.tr=null;
  // 打ち直した結果が保存した朝と合わなければ、新しく始める
  if(S.phase!='morning'||S.tick!=sv.tick||S.over){dropSave(G);G.mode='title';note('続きを読み込めませんでした','#ff9a4a');return}
- const h=S.hearth(G.me)||S.M.spawn[G.me];centerOn(G,h.u,h.v-4);G.ui.hint=0;G.mode='morning'}
+ const h=S.hearth(G.me)||S.M.spawn[G.me];centerOn(G,h.u,h.v-4);G.ui.hint=0;G.mode='play'}
 function toggleFull(G){const el=document.documentElement;try{if(document.fullscreenElement){document.exitFullscreen()}else{const r=el.requestFullscreen&&el.requestFullscreen();if(r&&r.then)r.then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(()=>{})}}catch(e){}}
 // 画面の大きさ。640×360 前後のドットを整数倍で拡大する。横に長い画面は左右に広げる（最大780）
 // 縦持ちのときは絵ごと90度回して、横持ちと同じ画面にする
@@ -52,7 +52,7 @@ function frame(now){const dt=Math.min(.1,(now-(G.last||now))/1000);G.last=now;G.
  G.inputTick&&G.inputTick();
  // 札を選ぶまでは両国の時計を止める（選んだ命令が入ったら進める）
  const picking=S.phase=='night'&&S.offer[G.me].length&&!S.picked[G.me]&&!S.cmds.some(c=>c.t=='card'&&c.team==G.me);
- if(G.mode=='play'&&!S.over&&S.phase=='morning'&&!G.tr){G.mode='morning';sfx('card');saveGame(G)}
+ if(G.mode=='play'&&!S.over&&S.phase=='morning'&&!G.tr){saveGame(G);const h=S.hist[S.hist.length-1],me=G.me;if(h){const sm=h.sum[me];G.ui.fx.push({k:'note',s:T.dawn(h.day)+`　${T.people}の寝込み${sm.sleep}人・死${sm.died}人${sm.lost.length?'・崩れた建物'+sm.lost.length:''}`,t:G.t,c:'#8fd0d6'})}const nd=S.day+1;if(nd>=EROSION.from)G.ui.fx.push({k:'note',s:'悪夢の浸食で両国の炉が削れた',t:G.t,c:'#ff9a4a'});else if(nd==EROSION.from-1)G.ui.fx.push({k:'note',s:'明日の朝から悪夢の浸食が始まる',t:G.t,c:'#ff9a4a'});S.startDay();sfx('ack')}
  if(G.mode=='play'&&!S.over&&picking){G.alpha=1;if(G.cpu0){G.cpu0.next=0;G.cpu0.step()}}
  else if(G.mode=='play'&&!S.over&&G.tr){G.alpha=1}
  else if(G.mode=='play'&&!S.over&&G.doze){G.alpha=1;G.doze.t+=dt;G.dozeK=clamp(G.doze.t/(DOZE.sec*.8));if(G.doze.t>=DOZE.sec){G.doze=null;G.dozed=S.day;G.acc=0}}
