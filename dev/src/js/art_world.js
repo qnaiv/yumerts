@@ -70,6 +70,8 @@ function buildWorlds(){
  W='wa';
  buildPeople('kikai');W='wa';C=PAL[0];NT=0}
 // 建物の絵（持ち主の世界）
-function bSpr(S,b){const w=S.worlds[b.team],e=(WS[w]&&WS[w][b.k])||WS.wa[b.k];if(!e)return null;const o=Array.isArray(e.spr)?e.spr[b.team]:e.spr;return{im:o.im,o:e.o}}
+// 防衛施設の絵は、いまは近い建物の絵を借りる（見張り櫓=社、門=柵、堀=石垣、鍛錬場=武器庫）
+const B_ALIAS={tower:'shrine',gate:'fence',moat:'wall',dojo:'armory'};
+function bSpr(S,b){const w=S.worlds[b.team],k=WS.wa[b.k]?b.k:(B_ALIAS[b.k]||b.k),e=(WS[w]&&WS[w][k])||WS.wa[k];if(!e)return null;const o=Array.isArray(e.spr)?e.spr[b.team]:e.spr;return{im:o.im,o:e.o}}
 // 小道具の絵（地図の世界）
 function pSpr(M,k,i,n){const e=WS[M.world]&&WS[M.world][k]||WS.wa[k];if(!e)return null;let s=e.spr;if(k=='tree'&&n){const d=WS[M.world].tree_d;if(d)s=d.spr}return Array.isArray(s)?s[i%s.length]:s}

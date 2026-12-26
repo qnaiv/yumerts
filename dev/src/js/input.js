@@ -117,6 +117,8 @@ function press(G,b){if(G.set.watch&&G.mode!='title'&&!WATCH_OK.includes(b.id))re
  case'zukan':G.zk={tab:'p',w:G.S&&G.mode=='pause'?G.S.worlds[G.me]:G.set.world,sel:'spear',back:G.mode,n:0};G.mode='zukan';sfx('tap');break;
  case'zktab':G.zk.tab=b.k;sfx('tap');break;case'zkw':G.zk.w=b.k;sfx('tap');break;case'zksel':G.zk.sel=b.k;sfx('tap');break;case'zkn':G.zk.n=G.zk.n?0:1;sfx('tap');break;
  case'zkoff':G.mode=G.zk.back||'title';sfx('tap');break;
+ case'train':{const why=G.S.canTrain(G.me);if(why){G.ui.fx.push({k:'note',s:why,t:G.t});sfx('tap');break}order(G,{t:'train'});G.ui.fx.push({k:'note',s:`民を鍛える（${TRAIN.sec}秒）。鍛えた後に持ち替えた兵が強くなる`,t:G.t,c:'#ffe08a'});sfx('ack');break}
+ case'train':{const why=G.S.canTrain(G.me);if(why){G.ui.fx.push({k:'note',s:why,t:G.t});sfx('tap');break}order(G,{t:'train'});G.ui.fx.push({k:'note',s:`民を鍛える（${TRAIN.sec}秒）。鍛えた後に持ち替えた兵が強くなる`,t:G.t,c:'#ffe08a'});sfx('ack');break}
  case'castle':{const why=G.S.canCastle(G.me);if(why){G.ui.fx.push({k:'note',s:why,t:G.t});sfx('tap');break}order(G,{t:'castle'});G.ui.fx.push({k:'note',s:`城に上げる（${CASTLE.sec}秒。その間は民が生まれない）`,t:G.t,c:'#ffe08a'});break}
  case'world':G.set.world=b.k;saveSet(G);sfx('tap');break;
  case'foe':G.set.foe=b.k;saveSet(G);sfx('tap');break;

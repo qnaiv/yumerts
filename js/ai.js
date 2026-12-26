@@ -45,6 +45,9 @@ class Cpu{
   return m.filter(k=>S.canKind(t,k))}
 
  // 建物を置く場所を炉のまわりから探す（敵の側へは置かない）
+ // 敵の炉の側に寄せて置く（見張り櫓など）
+ spotToward(k){const S=this.S,t=this.team,h=S.hearth(t)||S.M.spawn[t],e=S.hearth(1-t)||S.M.spawn[1-t],D=BUILD[k];let best=null,bd=1e9;
+  for(let r=3;r<8;r++)for(let a=0;a<16;a++){const an=a/16*TAU,u=Math.round(h.u+Math.cos(an)*r-D.w/2),v=Math.round(h.v+Math.sin(an)*r-D.h/2);if(S.canPlace(t,k,u,v))continue;const d=dist(u,v,e.u,e.v)+r*.5;if(d<bd){bd=d;best=[u,v]}}return best}
  spot(k){const S=this.S,t=this.team,h=S.hearth(t)||S.M.spawn[t],D=BUILD[k],N=S.M.N,hv=t?N-h.v:h.v;
   // 両国で同じ置き方になるよう、自分（下側）の向きで探し、相手側は鏡写しにする
   for(let r=3;r<10;r++)for(let a=0;a<16;a++){const an=a/16*TAU+r,u=Math.round(h.u+Math.cos(an)*r-D.w/2),v0=Math.round(hv+Math.sin(an)*r-D.h/2);
@@ -91,6 +94,7 @@ class Cpu{
   const lo=loose.filter(q=>q.kind!='miko'||!C.summon);if(lo.length>=3||(lo.length&&S.dusk)){S.push({t:'group',team:t,ids:lo.slice(0,5).map(q=>q.id)});return}
   if(!C.arm||!this.on('armDusk'))return;
   const has=k=>S.b.some(b=>b.team==t&&b.k==k&&!b.dead),count=k=>S.b.filter(b=>b.team==t&&b.k==k&&!b.dead).length;
+  if(this.on('dojo')&&!this.saveC&&S.phase=='day'&&!S.canTrain(t)&&S.res[t].mat>=TRAIN.mat[S.lvl[t]]){this.did('train');S.push({t:'train',team:t});return}
   // 日暮れ：賢いCPUは今夜の道の入り口に隊を並べる
   if(S.dusk&&this.on('awakeUse')&&this.awD!=S.day){this.awD=S.day;const bare=S.u.filter(q=>q.team==t&&!q.gone&&!q.dead&&q.kind=='bare'&&!q.beast),want=this.pw(1-t)>this.pw(t)*1.3&&this.pw(t)>0;const ch=bare.filter(q=>!!q.awake!=want);if(ch.length){if(want)this.did('awakeUse');S.push({t:'awake',team:t,ids:ch.map(q=>q.id),on:want});return}}
   if(S.dusk&&this.on('ready')){if(!this.lane)this.lane=this.pickLane();const sq=this.squads();const k=this.k++%Math.max(1,sq.length);if(sq[k]){const u=this.laneU(this.lane);let v=this.is('turtle')||this.is('boom')&&!S.rank[t]?(t?10.5:29.5):t?13.5:26.5;
@@ -117,11 +121,16 @@ class Cpu{
   // 賢いCPUは武器庫を先に建て、食べ物が尽きるほど家を増やさない
   if(pop>=S.cap(t)-1&&R.mat>=BUILD.house.mat&&count('house')<(S.rank[t]||S.upT[t]?6:(C.smart?4:3))+(S.rank[t]?0:0)&&(!C.smart||(has('armory')||count('house')<3)&&R.food>=20)){const p=this.spot('house');if(p){S.push({t:'build',team:t,k:'house',u:p[0],v:p[1]});return}}
   if(!has('armory')&&R.mat>=BUILD.armory.mat&&(count('house')>=2||S.alive(1-t).some(q=>q.kind!='bare'&&!q.beast))){const p=this.spot('armory');if(p){S.push({t:'build',team:t,k:'armory',u:p[0],v:p[1]});return}}
+  // 防衛施設：守り・内政の作戦か負けが込んだら見張り櫓を敵側に。内政は鍛錬場で鍛えてから一気に持ち替える
+  if(this.on('tower')&&!this.saveC&&has('armory')&&R.mat>=BUILD.tower.mat&&!S.b.some(b=>b.team==t&&b.k=='tower'&&!b.dead&&!b.done)&&count('tower')<((this.is('turtle')||this.losses)?2:this.is('boom')?1:0)&&S.limit(t)>S.people(t).length-1){const p=this.spotToward('tower');if(p){this.did('tower');S.push({t:'build',team:t,k:'tower',u:p[0],v:p[1]});return}}
+  if(this.on('dojo')&&!this.saveC&&has('armory')&&!has('dojo')&&R.mat>=BUILD.dojo.mat&&(this.is('boom')||this.is('turtle')||S.day>=3)){const p=this.spot('dojo');if(p){this.did('dojo');S.push({t:'build',team:t,k:'dojo',u:p[0],v:p[1]});return}}
   if(count('field')<(C.smart?4:3)&&R.mat>=40+(this.saveC?CASTLE.mat:0)&&(R.food<80||pop>=S.cap(t)-2)){const p=this.spot('field');if(p){S.push({t:'build',team:t,k:'field',u:p[0],v:p[1]});return}}
   if(C.summon&&!this.saveC&&!has('shrine')&&R.mat>=BUILD.shrine.mat+20&&R.drop>=BUILD.shrine.drop){const p=this.spot('shrine');if(p){S.push({t:'build',team:t,k:'shrine',u:p[0],v:p[1]});return}}
   // 武器を持たせる。かんたんは日暮れ前に日ごとに少しずつ。賢いCPUは敵の兵の数に合わせ、昼の後半から
   const arm=S.b.find(b=>b.team==t&&b.k=='armory'&&!b.dead&&b.done),shr=S.b.find(b=>b.team==t&&b.k=='shrine'&&!b.dead&&b.done);
-  if(arm&&(S.left<(C.smart?55:35)||this.is('rush')||this.is('harass')||this.is('turtle')&&this.losses)){const sol=S.u.filter(q=>q.team==t&&!q.gone&&!q.beast&&(q.kind!='bare'||q.q.some(o=>o.k=='arm'))),foe=(this.fd==S.day?this.fN:(this.fd=S.day,this.fN=S.u.filter(q=>q.team!=t&&!q.gone&&!q.beast&&q.kind!='bare').length));
+  // 内政の作戦で鍛錬場を使うときは、1段鍛え終えるまで持ち替えを控えて材を残す（3日目まで、敵が攻めてきたらやめる）
+  this.saveD=this.on('dojo')&&this.is('boom')&&S.lvl[t]<1&&S.day<=3&&!S.u.some(q=>q.team!=t&&!q.dead&&!q.beast&&q.kind!='bare'&&dist(q.u,q.v,(S.hearth(t)||S.M.spawn[t]).u,(S.hearth(t)||S.M.spawn[t]).v)<12);
+  if(arm&&!this.saveD&&(S.left<(C.smart?55:35)||this.is('rush')||this.is('harass')||this.is('turtle')&&this.losses)){const sol=S.u.filter(q=>q.team==t&&!q.gone&&!q.beast&&(q.kind!='bare'||q.q.some(o=>o.k=='arm'))),foe=(this.fd==S.day?this.fN:(this.fd=S.day,this.fN=S.u.filter(q=>q.team!=t&&!q.gone&&!q.beast&&q.kind!='bare').length));
    let want=Math.min(pop-3,Math.max(2,Math.ceil(foe*(.6+.4*C.army))));if(this.on('armCount'))want=Math.min(pop-2,Math.max(foe+1,Math.min(want,3)));if(this.saveC)want=Math.min(want,foe+1);if(this.is('rush'))want=Math.max(want,Math.min(pop-3,Math.ceil(pop*.5)));if(this.is('boom')&&!S.rank[t])want=Math.min(want,Math.max(2,foe));if(this.is('turtle'))want=Math.max(want,Math.min(pop-3,foe+2));if(this.on('counterMix'))want=Math.max(want,Math.min(foe+1,pop-3));
    if(sol.length<want&&R.mat>=15){const w=S.workers(t).filter(q=>q.kind=='bare'&&!q.q.length);if(w.length){
      const nm=sol.filter(q=>q.kind=='miko'||q.q.some(o=>o.kind=='miko')).length;

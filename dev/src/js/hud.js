@@ -75,7 +75,7 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
  const y0=H-BAND;panel(g,-3,y0,W+6,BAND+3,'#8f7440');
  const selU=G.sel.map(i=>S.get(i)).filter(q=>q&&!q.dead),kinds=new Set(selU.map(q=>q.kind));
  const exact=S.squads[me].findIndex(a=>{const al=a.filter(i=>{const q=S.get(i);return q&&!q.dead});return al.length&&al.length==selU.length&&al.every(i=>G.sel.includes(i))});
- const skills=[];if(kinds.has('spear'))skills.push('thrust');if(kinds.has('shield'))skills.push('guard');if(kinds.has('miko')&&n)skills.push('summon');if(selU.length)skills.push(exact>=0?'ungroup':'group');skills.push('stop');while(skills.length<3)skills.unshift(null);
+ const skills=[];if(kinds.has('miko')&&n)skills.push('summon');if(selU.length)skills.push(exact>=0?'ungroup':'group');skills.push('stop');while(skills.length<3)skills.unshift(null);
  const bw=50,bx0=W-6-skills.length*(bw+4)+4,cw2=Math.min(88,Math.floor((bx0-10)/5)-4);
  {// 働き手（隊に入っていない素手の民）
   const wk=S.workers(me),idle=wk.filter(q=>!q.job&&!q.q.length).length,sl=S.u.filter(q=>q.team==me&&q.sleep).length,x=6,y=y0+5,w=cw2,h=BAND-10,on=wk.length&&wk.every(q=>G.sel.includes(q.id));G.btn.push({id:'workers',x,y,w,h});
@@ -103,8 +103,8 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
  if(!n&&S.phase=='day'){
   if(!G.place&&!G.bmenu&&(!G.sel.length||P))btn(G,g,'build',P?rx:54,P?TOP+6:y0-32,P?rw2:62,28,'建てる',{z:12});
   {const bare=selU.filter(q=>q.team==me&&q.kind=='bare'&&!q.beast);if(bare.length&&!G.armB&&!G.place&&!G.bmenu&&S.phase=='day'&&!G.set.watch){const all=bare.every(q=>q.awake);btn(G,g,'awake',P?rx+tw+6:54,P?TOP+40:y0-32,P?tw:96,P?th:28,all?'夢は家で眠る':'夢でも起こす',{on:all,z:10,sub:bare.length+'人'})}}
-  if(G.bmenu&&!G.place){const L=BUILD_MENU.concat(S.perk(me).wall?['wall']:[]).concat(S.hearth(me)||S.b.some(b=>b.team==me&&b.k=='hearth'&&!b.dead)?[]:['hearth']);const bw2=Math.min(70,Math.floor((W-120)/(L.length+1))-4);panel(g,50,y0-44,(L.length+1)*(bw2+4)+8,42,'#8f7440');
-   L.forEach((k,i)=>{const D=BUILD[k],ok=R0.mat>=D.mat&&(!D.drop||R0.drop>=D.drop);btn(G,g,'bk',56+i*(bw2+4),y0-40,bw2,34,nm(k),{k,dis:!ok,sub:T.res.mat+D.mat+(D.drop?' '+T.res.drop+D.drop:''),z:12})});btn(G,g,'bmenuoff',56+L.length*(bw2+4),y0-40,bw2,34,'やめる',{z:10})}
+  if(G.bmenu&&!G.place){const L=BUILD_MENU.concat(S.perk(me).wall?['wall']:[]).concat(S.hearth(me)||S.b.some(b=>b.team==me&&b.k=='hearth'&&!b.dead)?[]:['hearth']);const n1=L.length+1,cols=Math.min(n1,Math.max(4,Math.floor((W-64)/68))),rows=Math.ceil(n1/cols),bw2=Math.min(70,Math.floor((W-64)/cols)-4),py=y0-8-rows*38;panel(g,50,py,cols*(bw2+4)+8,rows*38+4,'#8f7440');
+   L.forEach((k,i)=>{const D=BUILD[k],ok=R0.mat>=D.mat&&(!D.drop||R0.drop>=D.drop);btn(G,g,'bk',56+(i%cols)*(bw2+4),py+4+Math.floor(i/cols)*38,bw2,34,nm(k),{k,dis:!ok,sub:T.res.mat+D.mat+(D.drop?' '+T.res.drop+D.drop:''),z:nm(k).length>3?10:12})});btn(G,g,'bmenuoff',56+(L.length%cols)*(bw2+4),py+4+Math.floor(L.length/cols)*38,bw2,34,'やめる',{z:10})}
   if(G.place){const P=G.place,D=BUILD[P.k];panel(g,50,y0-44,300,42,'#8f7440');txt(g,nm(P.k)+'　'+T.res.mat+D.mat,60,y0-40,'#ffe08a',12);txt(g,P.u==null?'置く場所の地面を押す':P.why||'場所は地面を押すかずらして決め、「建てる」で決まる',60,y0-24,P.why?'#ff8a70':'#ece3cc',10);
    btn(G,g,'placeok',230,y0-40,58,34,'建てる',{dis:P.u==null||!!P.why,on:P.u!=null&&!P.why,z:12});btn(G,g,'placeno',292,y0-40,54,34,'やめる',{z:10})}}
  // 持ち替え（武器庫・社を押したとき）
@@ -112,6 +112,7 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
    ks2.forEach((k,i)=>btn(G,g,'arm',W/2-pw/2+8+i*(bw2+4),y0-34,bw2,28,KIND[k].name,{k,sub:ARM[k].mat?T.res.mat+ARM[k].mat:'ただ',z:12}));btn(G,g,'armno',W/2+pw/2-60,y0-34,52,28,'やめる',{z:10})}}
  // 説明の札（何も選んでいないときに建物・敵の民を押す）
  if(G.selB&&!G.armB){const B=S.get(G.selB);if(!B||B.dead)G.selB=0;else{const pw=Math.min(W-130,380),cs=B.team==me&&B.k=='hearth'&&!S.rank[me],px=W/2-pw/2,py=(P?TOP:y0)-6-66-(cs?28:0);G.btn.push({id:'selBoff',x:px,y:py,w:pw,h:66});infoCard(g,G,B,px,py,pw,66);
+   if(B.team==me&&B.k=='dojo'&&B.done){const why=S.canTrain(me),lv=S.lvl[me];panel(g,px,py-28,pw,28,'#8f7440');btn(G,g,'train',px+6,py-25,200,22,S.trainT[me]>0?`鍛えている（あと${Math.ceil(S.trainT[me])}秒）`:lv>=TRAIN.max?'鍛えきった':`鍛える ${lv+1}段目 ${T.res.mat}${TRAIN.mat[lv]}`,{on:!why,z:10});txt(g,`鍛え ${lv}段：持ち替えた兵の力+${Math.round(lv*TRAIN.atk*100)}%`,px+214,py-20,'#b8b0c8',10)}
    if(cs){const why=S.canCastle(me);panel(g,px,py+66,pw,28,'#8f7440');btn(G,g,'castle',px+6,py+69,200,22,S.upT[me]>0?`城に上げ中（あと${Math.ceil(S.upT[me])}秒）`:`城に上げる 食${CASTLE.food}・材${CASTLE.mat}`,{on:!why,z:10});txt(g,'城：民'+CASTLE.cap+'人まで',px+214,py+74,'#b8b0c8',10)}}}
  if(G.infoU&&!G.sel.length){const q=S.get(G.infoU);if(!q||q.gone||q.dead&&!q.down&&!q.sleep)G.infoU=0;else{const pw=Math.min(W-130,380),px=W/2-pw/2,py=(P?TOP:y0)-72;G.btn.push({id:'infoUoff',x:px,y:py,w:pw,h:66});infoCard(g,G,q,px,py,pw,66)}}
  // 選んでいる間の帯
@@ -133,7 +134,7 @@ function hud(g,G){const S=G.S,W=G.LW,H=G.LH,me=G.me,n=S.phase=='night'?1:0,R0=S.
   L.forEach((c,i)=>{const C2=CARDS[c],rw=C2.rows;card(g,x+12,y+48+i*30,c,1);txt(g,C2.name+'　'+rw[0][1],x+34,y+47+i*30,'#ffe08a',10);txt(g,rw[2].slice(1).join(' '),x+34,y+60+i*30,'#ece3cc',10)})}
  if(!choosing)tutPanel(g,G);
  // 観戦：それぞれのCPUの作戦と、いま使っている手（新しい順に3つ）を右上の札に出す
- if(G.set.watch&&G.cpu0){const PN={rush:'速攻',boom:'内政',harass:'嫌がらせ',turtle:'守り'},pn=c=>(PN[c.plan]||'決めない（その場の判断）')+(c.plan2?'＋'+PN[c.plan2]:'');const AN={race:'灯りの家を狙う',blocker:'道をふさぐ敵を倒す',weakSwitch:'弱った敵へ乗り換え',litDefend:'灯りの家を守る',readOpp:'守りを2人残す',preserve:'兵を逃がして温存',wait:'自陣で待ち構え',beastFront:'生き物を先頭に',guard:'盾を構える',raidWork:'働き手を狩る',rushRaid:'昼に攻め込む',raidBack:'狩りから引き上げ',hearthDef:'守り火で迎え撃つ',advance:'前へ出て並ぶ',summon:'召喚',flank:'回り込む',castleRush:'城のため蓄える',gather:'炉に集まって当たる',focus:'全員で1人に当たる',ambushWait:'家の横に伏せる',ambush:'取りついた敵の背中を突く',awakeUse:'民を起こしておく'};
+ if(G.set.watch&&G.cpu0){const PN={rush:'速攻',boom:'内政',harass:'嫌がらせ',turtle:'守り'},pn=c=>(PN[c.plan]||'決めない（その場の判断）')+(c.plan2?'＋'+PN[c.plan2]:'');const AN={race:'灯りの家を狙う',blocker:'道をふさぐ敵を倒す',weakSwitch:'弱った敵へ乗り換え',litDefend:'灯りの家を守る',readOpp:'守りを2人残す',preserve:'兵を逃がして温存',wait:'自陣で待ち構え',beastFront:'生き物を先頭に',guard:'盾を構える',raidWork:'働き手を狩る',rushRaid:'昼に攻め込む',raidBack:'狩りから引き上げ',hearthDef:'守り火で迎え撃つ',advance:'前へ出て並ぶ',summon:'召喚',flank:'回り込む',castleRush:'城のため蓄える',gather:'炉に集まって当たる',focus:'全員で1人に当たる',ambushWait:'家の横に伏せる',ambush:'取りついた敵の背中を突く',awakeUse:'民を起こしておく',tower:'見張り櫓を建てる',dojo:'鍛錬場を建てる',train:'民を鍛える'};
   const pw=176,px=W-pw-4;[[G.cpu0,0,'手前'],[G.cpu,1,'奥']].forEach(([c,tm,lab],k)=>{const py=40+k*82;panel(g,px,py,pw,78,tm?'#6377bd':'#e9a83a');
    txt(g,lab+'　'+T.worlds[S.worlds[tm]].name,px+8,py+5,tm?'#a9b8ff':'#ffd27a',10);txt(g,'作戦 '+pn(c),px+8,py+19,'#fff6d8',12);
    const A=(c.acts||[]).slice(0,3);if(!A.length)txt(g,'まだ手を打っていない',px+8,py+39,'#8a8298',10);A.forEach((a,i)=>{const age=(S.tick-a.t)/TICK;txt(g,(i?'・':'▶')+(AN[a.id]||a.id),px+8,py+37+i*13,age<4?'#ffe08a':age<20?'#d8d0e8':'#8a8298',10)})})}

@@ -69,8 +69,15 @@ const BUILD={
  shrine:{mat:80,drop:10,hp:180,w:2,h:2,sec:15,wood:1},
  fence: {mat:3,hp:60,w:1,h:1,sec:2,wood:1},
  wall:  {mat:6,hp:200,w:1,h:1,sec:3,wood:0},
+ tower: {mat:60,hp:220,w:2,h:2,sec:15,wood:1},   // 見張り櫓：中に民が1人詰め（民の上限が1減る）、近づく敵を昼も夢も射る
+ gate:  {mat:10,hp:250,w:1,h:1,sec:4,wood:1},    // 門：近く（4マス）に敵がいないときは開いて誰でも通れ、敵が近づくと閉じる
+ moat:  {mat:4,hp:400,w:1,h:1,sec:4,wood:0,noArrow:1},  // 堀：通れない。矢では壊れず、近くで掘り返す（殴る）しかない
+ dojo:  {mat:50,hp:160,w:3,h:2,sec:15,wood:1},   // 鍛錬場：民を鍛える。鍛えた後に持ち替えた兵は強い
 };
-const BUILD_MENU=['house','field','armory','shrine','fence'];
+const BUILD_MENU=['house','field','armory','shrine','fence','tower','gate','moat','dojo'];
+// 見張り櫓の矢と、鍛錬場の鍛え
+const TOWER={r:6,cd:2,atk:6};
+const TRAIN={mat:[30,60],sec:20,atk:.2,hp:.15,max:2};
 // 持ち替えの費用。armory は武器庫、shrine は社で持てる
 const ARM={spear:{mat:10,at:'armory'},shield:{mat:15,at:'armory'},bow:{mat:10,at:'armory'},miko:{mat:10,at:'shrine'},bare:{mat:0,at:'any'}};
 // 盾の「破る」、弓の「火矢」、生き物の噛み砕き（建物を崩す役目）
@@ -176,6 +183,8 @@ const TACTICS={
  weakSwitch:{g:'micro',name:'近くの弱った敵へ乗り換える',on:[0,0,1]},
  stickFocus:{g:'micro',name:'決めた狙いは倒すか離れるまで続ける',on:[0,0,1]},
  flank:     {g:'micro',name:'敵の横や背中に回り込む',on:[0,0,1]},
+ tower:     {g:'macro',name:'見張り櫓を敵の側に建てる（守り・内政・負けが込んだとき）',on:[0,1,1]},
+ dojo:      {g:'macro',name:'鍛錬場で民を鍛えてから持ち替える',on:[0,0,1]},
  ambush:    {g:'micro',name:'家をおとりに伏せ、家に取りついた敵の背中を突く',on:[0,0,1]},
  awakeUse:  {g:'macro',name:'敵の兵がずっと強い夜は、民を起こしておいて頭数にする',on:[0,0,1]},
 };

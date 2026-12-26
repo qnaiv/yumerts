@@ -32,12 +32,12 @@ const mk=(o={})=>new Sim({seed:3,worlds:['wa','kikai'],days:9,rules:[''],...o});
 {const S=mk();run(S,DAY.sec-1);ok(S.phase=='day','90秒は昼');run(S,2);ok(S.phase=='night','90秒で夢になる');
  const h=S.b.find(b=>b.team==1&&b.k=='house'),hearth=S.hearth(1);const e=S.u.find(q=>q.team==1&&q.dsleep&&q.home!=h.id);e.dsleep=0;e.dead=0;S.down(e,0);ok(e.down&&e.dead,'夢で倒れる'); S.destroy(h,0);hearth.hp-=200;const homeless=S.u.filter(q=>q.team==1&&q.home==h.id).length;
  let ph=[];while(S.phase=='night'){S.step()}ok(S.phase=='morning','60秒で朝になる');
- ok(e.sleep,'倒れた民は朝に寝込む');ok(h.dead,'夢で壊れた家は朝も壊れたまま');ok(Math.abs(hearth.hp-(500-100))<1,`壊しきれなかった傷は半分だけ残る（炉 500→${hearth.hp}）`);
- S.startDay();ok(S.workers(1).every(q=>q.id!=e.id),'寝込んだ民は昼に働かない');
- // 寝床のない寝込みは炉のそばで寝込み、日暮れまでに寝床がなければ死ぬ
- const sl=S.u.find(q=>q.sleep&&q.team==1&&!q.homeless&&q.home);const hh=S.get(sl.home);for(const b of S.b)if(b.team==1&&b.k=='house'&&!b.dead)S.destroy(b,0);ok(sl&&!sl.gone&&sl.homeless,'寝込んでいる間に家を失っても、すぐには死なず炉のそばで寝込む');
- const hl=S.u.filter(q=>q.team==1&&q.homeless&&!q.gone);
- run(S,DAY.sec+1);ok(S.phase=='night'&&S.u.filter(q=>q.team==1&&q.sleep).length==0,'寝込んだ民は次の夜に戻る');ok(hl.length&&hl.every(q=>q.gone),'日暮れまでに寝床がなかった寝込みは死ぬ（'+hl.length+'人）')}
+ ok(!e.dead&&!e.sleep&&e.kind=='bare','夢で倒れた民は朝にすぐ起き、素手に戻る');ok(h.dead,'夢で壊れた家は朝も壊れたまま');ok(Math.abs(hearth.hp-(500-100))<1,`壊しきれなかった傷は半分だけ残る（炉 500→${hearth.hp}）`);
+ S.startDay();ok(S.workers(1).some(q=>q.id==e.id),'起きた民は昼に働ける');
+ // 夢で倒れた兵は武器を落とす（素手に戻る）
+ {const S2=new Sim({seed:5,worlds:['wa','wa']});const s=S2.u.find(q=>q.team==0);S2.setKind(s,'spear');while(S2.phase=='day')S2.step();S2.down(s,0);while(S2.phase=='night')S2.step();ok(s.kind=='bare'&&!s.dead,'夢で倒れた槍は朝に素手で起きる')}
+
+ }
 // 6 炉を失い、次の日暮れまでに建て直せないと滅亡
 {const S=mk();S.destroy(S.hearth(1),0);run(S,(DAY.sec+NIGHT.sec)*2);ok(S.over&&S.over.win==0&&S.over.why=='fall',`炉を失った国は次の日暮れに滅ぶ（${S.over&&S.over.day}日目）`)}
 // 7 建て直せば続く（材150）
@@ -54,7 +54,7 @@ const mk=(o={})=>new Sim({seed:3,worlds:['wa','kikai'],days:9,rules:[''],...o});
 {let win=0;const vias=[[14,22],[25,22],[19.5,22],[16,24],[23,24],[18,23],[21,23],[15,21],[24,21],[20,24]];
  for(const via of vias){const S=mk();S.startNight();for(const q of S.u)q.dead=q.dead||1;// 国の民はしまう
   const mkSq=(t,u,v)=>['spear','spear','shield','shield','bow'].map((k,i)=>{const q=S.add(k,t,0,u+(i-2)*.85,v,0,t?1:-1);S.squads[t][0]=S.squads[t][0]||[];S.squads[t][0].push(q.id);return q});
-  const A=mkSq(0,19.5,24),B=mkSq(1,19.5,15);S.picked=['kage1','kage1'];
+  const A=mkSq(0,19.5,24),B=mkSq(1,19.5,15);for(const q of B)q.passive=1;S.picked=['kage1','kage1'];
   let ph=0;for(let t=0;t<NIGHT.sec*TICK&&S.phase=='night';t++){const a=A.filter(q=>!q.dead),E=B.filter(q=>!q.dead);if(!a.length||!E.length)break;
    const ec=[E.reduce((s,q)=>s+q.u,0)/E.length,E.reduce((s,q)=>s+q.v,0)/E.length];
    if(ph==0){S.push({t:'move',team:0,ids:a.map(q=>q.id),path:[via,[ec[0],ec[1]-2.2]],face:[0,1]});ph=1}

@@ -6,7 +6,7 @@ class Sim{
   this.worlds=this.opt.worlds.slice();
   // 地図は相手の世界（人は team0 なので team1 の世界）
   this.M=makeLand(this.worlds[1]);this.Fs=[new Flow(this.M,0),new Flow(this.M,1)];this.F=this.Fs[0];
-  this.trend=[];this.tick=0;this.pt=0;this.phase='day';this.day=1;this.nid=1;this.byId=new Map();
+  this.trend=[];this.lvl=[0,0];this.trainT=[0,0];this.tick=0;this.pt=0;this.phase='day';this.day=1;this.nid=1;this.byId=new Map();
   this.u=[];this.b=[];this.arrows=[];this.fx=[];this.ev=[];this.cmds=[];this.log=[];this.echo=[];this.moons=[];
   this.rand=rng(this.opt.seed*7919+11);this.squads=[[],[]];this.over=null;this.beasts=[0,0];this.rule='';
   this.res=[0,1].map(()=>({food:ECO.start.food,mat:ECO.start.mat,drop:DROPS.start}));
@@ -23,7 +23,7 @@ class Sim{
  // ── 民 ──
  add(kind,team,sq,u,v,fu,fv){const K=KIND[kind],q={id:this.nid++,team,kind,sq,u,v,pu:u,pv:v,hp:0,mx:0,fu,fv,face:[fu,fv],q:[],cd:0,sw:-1,hd:0,guard:0,tcd:0,fcd:0,bcd:0,dash:null,dead:0,hitT:-999,by:0,stag:0,mv:0,an:this.rand()*8,stuck:0,want:[0,0],r:K.r||BODY.r,slow:1,blind:0,pray:null,life:K.life||0,beast:!!K.big,
    w:this.worlds[team],home:0,job:null,fix:0,hold:0,sleep:0,down:0,gone:0,work:0,armT:0};this.setKind(q,kind);this.u.push(q);this.byId.set(q.id,q);return q}
- setKind(q,kind){const K=KIND[kind],P=WORLDS[q.w].perk;q.kind=kind;q.mx=kind=='spear'&&P.spearHp?P.spearHp:K.hp;q.hp=q.mx}
+ setKind(q,kind){const K=KIND[kind],P=WORLDS[q.w].perk;q.kind=kind;q.mx=kind=='spear'&&P.spearHp?P.spearHp:K.hp;const lv=kind=='bare'||q.beast?0:((this.lvl&&this.lvl[q.team])||0);q.pw=1+TRAIN.atk*lv;q.mx=Math.round(q.mx*(1+TRAIN.hp*lv));q.hp=q.mx}
  get(id){return this.byId.get(id)||null}
  has(t,c){return this.cards[t].includes(c)}
  alive(t){return this.u.filter(q=>q.team==t&&!q.dead)}
@@ -43,7 +43,7 @@ class Sim{
  canPlace(t,k,bu,bv){const D=BUILD[k],M=this.M;if(!D)return'?';
   if(k=='hearth'?this.hearth(t):0)return'炉はひとつ';if(k=='hearth'&&this.eros()>=1)return'悪夢の浸食で建てられない';if(k=='wall'&&!this.perk(t).wall)return'機械の世界だけ';
   for(let v=bv;v<bv+D.h;v++)for(let u=bu;u<bu+D.w;u++){if(!M.inside(u,v))return'地図の外';const i=M.ix(u,v);if(M.T[i]!=TY.grass||M.H[i]!=1)return'平らな地面に置く';if(M.B[i])return'木や岩がある';if(M.occ[i])return'建物と重なる'}
-  const cu=bu+D.w/2,cv=bv+D.h/2;if(!this.b.some(b=>b.team==t&&!b.dead&&b.done&&b.k!='fence'&&b.k!='wall'&&dist(b.u,b.v,cu,cv)<10))return'国から遠い';
+  const cu=bu+D.w/2,cv=bv+D.h/2;if(!this.b.some(b=>b.team==t&&!b.dead&&b.done&&b.k!='fence'&&b.k!='wall'&&b.k!='gate'&&b.k!='moat'&&dist(b.u,b.v,cu,cv)<10))return'国から遠い';
   if(this.u.some(q=>q.team!=t&&!q.dead&&q.u>=bu-.3&&q.u<=bu+D.w+.3&&q.v>=bv-.3&&q.v<=bv+D.h+.3))return'敵がいる';
   const c=this.res[t];if(c.mat<D.mat)return'材が足りない';if(D.drop&&c.drop<D.drop)return'雫が足りない';return''}
  place(t,k,bu,bv,done){const D=BUILD[k],hp0=k=='hearth'?Math.round(D.hp*(1-this.eros())):D.hp,b={id:this.nid++,team:t,k,bu,bv,w:D.w,h:D.h,u:bu+D.w/2,v:bv+D.h/2,r:Math.max(D.w,D.h)/2,hp:hp0,mx:hp0,done:!!done,prog:done?D.sec:0,fire:0,ext:0,dead:0,hp0:D.hp,isB:1,fu:0,fv:0,crack:0};
@@ -56,8 +56,9 @@ class Sim{
  hearth(t){return this.b.find(b=>b.team==t&&b.k=='hearth'&&!b.dead&&b.done)||null}
  beds(t){return this.b.filter(b=>b.team==t&&b.k=='house'&&!b.dead&&b.done).length*BUILD.house.beds}
  // 民の上限：寝床の数と、国の格の上限（里12・城20）の少ない方
- limit(t){return this.rank[t]?CASTLE.cap:ECO.cap}
+ limit(t){return (this.rank[t]?CASTLE.cap:ECO.cap)-this.b.filter(b=>b.team==t&&b.k=='tower'&&b.done&&!b.dead).length}
  cap(t){return Math.min(this.limit(t),this.beds(t))}
+ canTrain(t){if(this.lvl[t]>=TRAIN.max)return'もう鍛えきった';if(this.trainT[t]>0)return'鍛えている';if(this.phase!='day')return'昼だけ';if(!this.b.some(b=>b.team==t&&b.k=='dojo'&&b.done&&!b.dead))return'鍛錬場がない';if(this.res[t].mat<TRAIN.mat[this.lvl[t]])return'材が足りない';return''}
  canCastle(t){if(this.rank[t])return'もう城';if(this.upT[t]>0)return'城に上げている';if(this.phase!='day')return'昼だけ';if(!this.hearth(t))return'炉がない';const R=this.res[t];if(R.food<CASTLE.food||R.mat<CASTLE.mat)return`食${CASTLE.food}・材${CASTLE.mat}がいる`;return''}
  // 炉が次の民を産むまで。止まっているときはその理由（画面の炉の札に出す）
  birthInfo(t){const n=this.people(t).length,R=this.res[t],left=Math.max(0,Math.ceil(ECO.born.sec-this.bornT[t]));
@@ -80,7 +81,7 @@ class Sim{
   if(b.k=='house')for(const q of this.u)if(q.home==b.id&&!q.gone){if(q.dsleep){q.dsleep=2;q.home=0;this.ev.push({k:'dreamfall',team:q.team})}else if(q.sleep){if(!this.home(q))this.lieHomeless(q)}else this.home(q)}
   if(b.k=='hearth'&&!this.noHearth[b.team])this.noHearth[b.team]=this.day}
  // 建物への被害。昼は4分の1。槍・弓・素手は4分の1（破る・火・生き物は別）
- hitB(a,b,dmg,how){if(b.dead)return;let m=this.phase=='day'?ECO.dayDmg:1;if(how=='plain'&&ECO.weakKinds.includes(a.kind))m*=ECO.weakMul;const d=dmg*m;b.hp-=d;b.hitT=this.tick;if(this.phase=='night')b.crack=1;
+ hitB(a,b,dmg,how){if(b.dead)return;if(BUILD[b.k].noArrow&&a.kind=='bow')return;let m=this.phase=='day'?ECO.dayDmg:1;if(how=='plain'&&ECO.weakKinds.includes(a.kind))m*=ECO.weakMul;const d=dmg*m;b.hp-=d;b.hitT=this.tick;if(this.phase=='night')b.crack=1;
   this.fx.push({k:'bhit',u:b.u,v:b.v,t:this.tick,how});b.hitT=this.tick;this.ev.push({k:'bhit',team:a.team,how,id:b.id});if(b.hp<=0)this.destroy(b,a.team)}
 
  // 隊列の位置。盾が前、弓が後ろ。行ごとに今の横の並びを保って割り当てる（交差を減らす）
@@ -117,11 +118,13 @@ class Sim{
   if((c.t=='arm'||c.t=='job')&&this.phase!='day'){this.ev.push({k:'noarm',team:c.team,why:'夢の間はできない'});return}
   if(c.t=='arm'){const B=this.get(c.b),A=ARM[c.kind];if(!B||!B.isB||B.dead||!B.done||B.team!=c.team||!A)return;if(A.at!='any'&&A.at!=B.k)return;if(!this.canKind(c.team,c.kind)){this.ev.push({k:'noarm',team:c.team,why:'この世界にはない'});return}
    let n=0;for(const q of L){if(q.beast||q.kind==c.kind)continue;q.q=[{k:'arm',b:B.id,kind:c.kind}];q.guard=0;free(q);n++}if(n)this.ev.push({k:'armgo',team:c.team,ids,kind:c.kind})}
-  if(c.t=='skill'&&c.k=='guard'){const sh=L.filter(q=>KIND[q.kind].skills.includes('guard'));if(!sh.length)return;const on=!sh.every(q=>q.guard);for(const q of sh){q.guard=on?1:0;if(on){q.q=q.q.filter(o=>o.k=='atk');q.face=[q.fu,q.fv]}}this.ev.push({k:'guard',team:c.team,on})}
-  if(c.t=='skill'&&c.k=='thrust'){let n=0;const fast=this.has(c.team,'kage2'),cd=fast?4:this.perk(c.team).thrustCd||SKILL.thrust.cd;for(const q of L){if(!KIND[q.kind].skills.includes('thrust')||q.tcd>0||q.stag>0)continue;let du=q.fu,dv=q.fv;const o=q.q[0],T=o&&o.k=='atk'?this.get(o.id):this.nearEnemy(q,4);if(T&&!T.dead&&dist(q.u,q.v,T.u,T.v)<4.5){du=T.u-q.u;dv=T.v-q.v}const l=Math.hypot(du,dv)||1;q.dash={left:SKILL.thrust.dash+(fast?1:0),du:du/l,dv:dv/l};q.tcd=cd;q.sw=-1;q.fu=du/l;q.fv=dv/l;n++}if(n)this.ev.push({k:'thrust',team:c.team})}
+  if(c.t=='skill'&&c.k=='guard'&&0){const sh=L.filter(q=>KIND[q.kind].skills.includes('guard'));if(!sh.length)return;const on=!sh.every(q=>q.guard);for(const q of sh){q.guard=on?1:0;if(on){q.q=q.q.filter(o=>o.k=='atk');q.face=[q.fu,q.fv]}}this.ev.push({k:'guard',team:c.team,on})}
+  if(c.t=='skill'&&c.k=='thrust'&&0){let n=0;const fast=this.has(c.team,'kage2'),cd=fast?4:this.perk(c.team).thrustCd||SKILL.thrust.cd;for(const q of L){if(!KIND[q.kind].skills.includes('thrust')||q.tcd>0||q.stag>0)continue;let du=q.fu,dv=q.fv;const o=q.q[0],T=o&&o.k=='atk'?this.get(o.id):this.nearEnemy(q,4);if(T&&!T.dead&&dist(q.u,q.v,T.u,T.v)<4.5){du=T.u-q.u;dv=T.v-q.v}const l=Math.hypot(du,dv)||1;q.dash={left:SKILL.thrust.dash+(fast?1:0),du:du/l,dv:dv/l};q.tcd=cd;q.sw=-1;q.fu=du/l;q.fv=dv/l;n++}if(n)this.ev.push({k:'thrust',team:c.team})}
   if(c.t=='skill'&&c.k=='summon')this.summon(c.team,L);
   // 隊を組む・ほどく。隊は4つまで、1隊は5人まで（企画書「民は最大4隊×5人」）
   if(c.t=='group'){const sq=this.squads[c.team];let k=sq.findIndex(a=>!a.length);if(k<0){if(sq.length>=SQUAD_MAX.count)return;k=sq.length;sq.push([])}const take=L.filter(q=>!q.beast).slice(0,SQUAD_MAX.size).concat(L.filter(q=>q.beast));for(const q of take)this.unsq(q);for(const q of take){q.sq=k;sq[k].push(q.id);free(q)}this.ev.push({k:'group',team:c.team,sq:k,ids:take.map(q=>q.id)})}
+  // 鍛える：鍛錬場で材を払い、20秒で鍛えが1段上がる（2段まで）。昼だけ
+  if(c.t=='train'){const t=c.team,why=this.canTrain(t);if(why){this.ev.push({k:'nobuild',team:t,why});return}this.res[t].mat-=TRAIN.mat[this.lvl[t]];this.trainT[t]=TRAIN.sec;this.ev.push({k:'train',team:t});return}
   if(c.t=='ungroup'){for(const q of L){this.unsq(q);q.hold=0}this.ev.push({k:'ungroup',team:c.team})}
   // 起こしておく：素手の民を、夢でも家で眠らせずに起こしておく（雫は生まない）。言い直すまで続く
   if(c.t=='awake'){let n=0;for(const q of L)if(q.kind=='bare'&&!q.beast){q.awake=c.on?1:0;n++}if(n)this.ev.push({k:'awake',team:c.team,on:!!c.on,n})}}
@@ -169,7 +172,7 @@ class Sim{
    this.fx.push({k:'sweep',u:q.u,v:q.v,fu:q.fu,fv:q.fv,t:this.tick});this.ev.push({k:'sweep',team:q.team,n});return}
   if(dist(q.u,q.v,T.u,T.v)<=this.range(q,T)+.35){this.hurt(q,T,K.atk);if(q.kind=='spear'&&this.has(q.team,'kage1'))this.echo.push({at:this.tick+TICK,u:T.u,v:T.v,team:q.team,from:q.id,au:q.u,av:q.v,atk:K.atk})}}
  // 被害。向きと高さだけで決まり、振れはない
- hurt(a,d,base,x={}){if(d.dead)return;if(this.defer){this.pend.push([a,d,base,{...x,au:x.au??a.u,av:x.av??a.v,ah:x.ah??(a.kind?this.hOf(a):this.M.hAt(a.u,a.v))}]);return}const au=x.au??a.u,av=x.av??a.v,ah=x.ah??(a.kind?this.hOf(a):this.M.hAt(au,av));const du=au-d.u,dv=av-d.v,L=Math.hypot(du,dv)||1,c=(du*d.fu+dv*d.fv)/L;
+ hurt(a,d,base,x={}){if(d.dead)return;if(!x.pw){const A=a.kind?a:(a.id!=null?this.get(a.id):null);if(A&&A.pw&&!A.isB)base*=A.pw;x={...x,pw:1}}if(this.defer){this.pend.push([a,d,base,{...x,au:x.au??a.u,av:x.av??a.v,ah:x.ah??(a.kind?this.hOf(a):this.M.hAt(a.u,a.v))}]);return}const au=x.au??a.u,av=x.av??a.v,ah=x.ah??(a.kind?this.hOf(a):this.M.hAt(au,av));const du=au-d.u,dv=av-d.v,L=Math.hypot(du,dv)||1,c=(du*d.fu+dv*d.fv)/L;
   const side=c>SIDE.frontDot?'front':c<SIDE.backDot?'back':'side';let m=d.beast?(side=='front'?1:KIND[d.kind].weak[side]):SIDE.mul[side],guard=0;
   if(d.guard){const stone=this.has(d.team,'ishi1');if(side=='front'){m*=stone?.05:1-SKILL.guard.cut;guard=1}else if(side=='side'&&stone){m*=.5;guard=1}}
   const hd=ah-this.M.hAt(d.u,d.v),high=hd>=SIDE.highStep;if(high)m*=hd>=1.75?SIDE.highMul2:SIDE.highMul;
@@ -183,6 +186,17 @@ class Sim{
   if(side=='back'&&!guard&&!d.beast){d.stag=SIDE.stagger;d.sw=-1}
   if(d.hp<=0)this.down(d,a.team)}
  // 炉の守り火（昼だけ）。建ち終わった炉は cd 秒ごとに r マス内で一番近い敵を撃つ
+ // 盾と槍は勝手に技を使う（両国同じ）。盾は止まって1秒で構え、槍は前の近い敵へ突く
+ autoSkills(){for(const q of this.u){if(q.dead||q.beast||q.passive)continue;const mv=Math.hypot(q.u-(q.lu??q.u),q.v-(q.lv??q.v));q.lu=q.u;q.lv=q.v;q.still=mv<.01?(q.still||0)+DT:0;
+   if(q.kind=='shield'&&!q.guard&&q.still>=1&&!q.q.length&&!q.pray&&!q.job){q.guard=1;q.face=[q.fu,q.fv]}
+   if(q.kind=='spear'&&q.tcd<=0&&!(q.stag>0)&&!q.dash&&!q.q.some(o=>o.k=='move'&&!o.atk)){const o=q.q[0],T=o&&o.k=='atk'?this.get(o.id):this.nearEnemy(q,3);if(T&&!T.dead&&!T.isB&&dist(q.u,q.v,T.u,T.v)<3.2&&dist(q.u,q.v,T.u,T.v)>1.2){const fast=this.has(q.team,'kage2'),cd=fast?4:this.perk(q.team).thrustCd||SKILL.thrust.cd;let du=T.u-q.u,dv=T.v-q.v;const l=Math.hypot(du,dv)||1;q.dash={left:SKILL.thrust.dash+(fast?1:0),du:du/l,dv:dv/l};q.tcd=cd;q.sw=-1;q.fu=du/l;q.fv=dv/l;this.ev.push({k:'thrust',team:q.team})}}}}
+ // 見張り櫓：昼も夢も、6マス内で一番近い敵を2秒ごとに射る
+ towerFire(){for(const h of this.b){if(h.dead||!h.done||h.k!='tower')continue;h.efc=(h.efc||0)-DT;if(h.efc>0)continue;let T=null,bd=TOWER.r;
+  for(const q of this.u){if(q.team==h.team||q.dead||q.team>1)continue;const d=dist(q.u,q.v,h.u,h.v);if(d<bd){bd=d;T=q}}if(!T)continue;h.efc=TOWER.cd;
+  this.arrows.push({team:h.team,from:h.id,to:T.id,au:h.u,av:h.v,ah:this.M.hAt(h.u,h.v)+2,t:0,d:Math.max(.15,bd/BODY.arrowSpeed),atk:TOWER.atk})}}
+ // 門：4マス内に敵がいなければ開き（誰でも通れる）、敵が来ると閉じる
+ gateStep(){for(const b of this.b){if(b.dead||!b.done||b.k!='gate')continue;const foe=this.u.some(q=>q.team!=b.team&&!q.dead&&q.team<2&&dist(q.u,q.v,b.u,b.v)<4);const i=this.M.ix(b.bu,b.bv);
+  if(foe&&b.open){if(!this.u.some(q=>!q.dead&&dist(q.u,q.v,b.u,b.v)<.7)){b.open=0;this.M.occ[i]=b.id;this.M.ver++}}else if(!foe&&!b.open){b.open=1;if(this.M.occ[i]==b.id){this.M.occ[i]=0;this.M.ver++}}}}
  hearthFire(){for(const h of this.b){if(h.dead||!h.done||h.k!='hearth')continue;h.efc=(h.efc||0)-DT;if(h.efc>0)continue;let T=null,bd=HEARTH_FIRE.r;
   for(const q of this.u){if(q.team==h.team||q.dead||q.team>1)continue;const d=dist(q.u,q.v,h.u,h.v);if(d<bd){bd=d;T=q}}if(!T)continue;h.efc=HEARTH_FIRE.cd;
   const weak=!T.beast&&(T.kind=='bare'||T.kind=='miko'),atk=T.beast?HEARTH_FIRE.beast:weak?HEARTH_FIRE.weak:HEARTH_FIRE.arm;
@@ -307,7 +321,7 @@ class Sim{
   // 召喚した生き物は倒されるまで残る。昼の間は姿を消して休み（傷はそのまま）、次の夢でまた出てくる
   for(const q of this.u)if(q.beast&&!q.gone){q.rest=1;q.dead=(this.tick||1);q.q=[];q.guard=0;this.unsq(q)}
   for(const b of this.b){if(b.dead){if(b.dead>=this.tick-this.pt)sum[b.team].lost.push(b.k);continue}if(b.hp<b.hp0)b.hp=b.hp0-(b.hp0-b.hp)/2;b.fire=0;b.ext=0;b.crack=0}
-  for(const q of this.u){if(q.gone)continue;if(q.dsleep){q.dsleep=0;q.dead=0;q.hp=q.mx;if(!q.home||!this.get(q.home)||this.get(q.home).dead)this.home(q);const H=this.get(q.home)||this.hearth(q.team);if(H){const[u,v]=this.M.near(H.u,H.v+H.h/2+.3);q.u=q.pu=u;q.v=q.pv=v}continue}if(q.down){q.down=0;const h=this.get(q.home);if(!h||h.dead){if(!this.home(q)){this.lieHomeless(q);sum[q.team].sleep++;sum[q.team].homeless=(sum[q.team].homeless||0)+1;this.slept[q.team]++;continue}}q.sleep=1;q.dead=(this.tick||1);q.q=[];const H=this.get(q.home),[u,v]=this.M.near(H.u,H.v+H.h/2+.3);q.u=q.pu=u;q.v=q.pv=v;sum[q.team].sleep++;this.slept[q.team]++}
+  for(const q of this.u){if(q.gone)continue;if(q.dsleep){q.dsleep=0;q.dead=0;q.hp=q.mx;if(!q.home||!this.get(q.home)||this.get(q.home).dead)this.home(q);const H=this.get(q.home)||this.hearth(q.team);if(H){const[u,v]=this.M.near(H.u,H.v+H.h/2+.3);q.u=q.pu=u;q.v=q.pv=v}continue}if(q.down){q.down=0;q.dead=0;q.q=[];q.guard=0;q.pray=null;q.dash=null;q.hold=0;q.preU=null;if(q.kind!='bare'){this.setKind(q,'bare');sum[q.team].drop=(sum[q.team].drop||0)+1}else q.hp=q.mx;if(!q.home||!this.get(q.home)||this.get(q.home).dead)this.home(q);const H=this.get(q.home)||this.hearth(q.team)||{u:this.M.spawn[q.team].u,v:this.M.spawn[q.team].v,h:0};const[u,v]=this.M.near(H.u,H.v+H.h/2+.3);q.u=q.pu=u;q.v=q.pv=v;sum[q.team].sleep++;this.slept[q.team]++;this.fx.push({k:'wake',u:q.u,v:q.v,t:this.tick});continue}
    else if(!q.beast){q.hp=q.mx;q.q=[];q.guard=0;q.pray=null;q.dash=null;q.hold=0;if(q.preU!=null){q.u=q.pu=q.preU;q.v=q.pv=q.preV;q.fu=q.preF[0];q.fv=q.preF[1]}}q.preU=null}
   this.hist.push({day:this.day,rule:this.rule,card:this.picked.slice(),stats:this.stats.map(s=>({...s,route:{...s.route}})),route:[this.route(0),this.route(1)],sum,people:[this.people(0).length,this.people(1).length]});
   this.morning=sum;setRule(this.M,'');this.rule='';this.phase='morning';this.pt=0;this.fx=[];this.arrows=[];this.echo=[];this.moons=[];
@@ -333,9 +347,12 @@ class Sim{
   for(const s of this.u)if(s.guard&&!s.dead&&this.has(s.team,'ishi2'))for(const e of this.u)if(e.team!=s.team&&!e.dead&&dist(s.u,s.v,e.u,e.v)<1.6)e.slow=.5;
   // 処理の順で勝負が決まらないよう、刻みごとに民を前からと後ろからで交互に動かす
   // 同じ刻みの打ち合いは、全員が振り終わってからまとめて当てる（処理の順で勝負が決まらない。相打ちもある）
+  this.autoSkills();if(this.tick%15==0)this.gateStep();
   this.defer=1;this.pend=[];const od=this.u.slice();for(let i=od.length-1;i>0;i--){const j=Math.floor(this.rand()*(i+1));[od[i],od[j]]=[od[j],od[i]]}for(const q of od)if(!q.dead)this.think(q);
   this.moveAll();this.defer=0;for(const[a,d,b,x]of this.pend)this.hurt(a,d,b,x);this.pend=[];
   if(this.phase=='day')this.hearthFire();
+  this.towerFire();
+  for(let t=0;t<2;t++)if(this.trainT[t]>0&&this.phase=='day'){this.trainT[t]-=DT;if(this.trainT[t]<=0){this.trainT[t]=0;this.lvl[t]++;this.ev.push({k:'trained',team:t,lv:this.lvl[t]})}}
   for(const a of this.arrows){a.t+=DT;if(a.t>=a.d&&!a.done){a.done=1;const T=this.get(a.to);if(!T||T.dead)continue;
    if(a.ember){this.harm(T,a.atk,'ember');this.fx.push({k:'ember',u:T.u,v:T.v,t:this.tick});continue}
    if(a.b){if(a.fire){T.fire=SIEGE.fire.burn;T.ext=0;T.fireBy=a.team;T.spread=0;this.fx.push({k:'ignite',u:T.u,v:T.v,t:this.tick});this.ev.push({k:'ignite',team:T.team,id:T.id})}else this.hitB({team:a.team,kind:'bow'},T,a.atk,'plain')}
